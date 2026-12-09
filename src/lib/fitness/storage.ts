@@ -40,6 +40,7 @@ const setSchema = z.object({
 const exerciseSchema = z.object({
   exerciseId: id,
   name: id,
+  temporary: z.boolean().optional(),
   minReps: positive.int(),
   maxReps: positive.int(),
   plannedSets: positive.int(),

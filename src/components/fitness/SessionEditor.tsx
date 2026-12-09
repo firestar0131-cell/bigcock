@@ -11,10 +11,14 @@ import {
   setCompleted,
   startRest,
   type ExerciseSession,
+  type LibraryExercise,
   type WorkoutSession,
+  type WorkoutTemplate,
 } from "@/lib/fitness/model";
+import { hasExerciseData } from "@/lib/fitness/session-exercises";
 import { card, input, primary, secondary, Confirm, Empty } from "./shared";
 import { RestTimer } from "./RestTimer";
+import { ExistingExercisePicker } from "./ExistingExercisePicker";
 
 export function SessionEditor({
   session,
@@ -23,6 +27,10 @@ export function SessionEditor({
   onFinish,
   onDiscard,
   historical = false,
+  library,
+  templates,
+  onAddExercises,
+  onRemoveExercise,
 }: {
   session: WorkoutSession;
   history: WorkoutSession[];
@@ -30,8 +38,13 @@ export function SessionEditor({
   onFinish: () => void;
   onDiscard: () => void;
   historical?: boolean;
+  library?: LibraryExercise[];
+  templates?: WorkoutTemplate[];
+  onAddExercises?: (exerciseIds: string[], preferredTemplateId?: string) => Promise<boolean>;
+  onRemoveExercise?: (exerciseId: string) => Promise<boolean>;
 }) {
   const [error, setError] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
   const completed = session.exercises.reduce(
     (sum, e) => sum + e.sets.filter((s) => s.completed && validSet(s)).length,
     0,
@@ -274,9 +287,48 @@ export function SessionEditor({
                 完成此動作
               </button>
             </div>
+            {!historical && exercise.temporary && onRemoveExercise && (
+              hasExerciseData(exercise) ? (
+                <Confirm
+                  title="移除這個動作？"
+                  description={`${exercise.name} 已輸入的重量、次數及完成組數會從本次訓練移除。動作庫、模板與過去紀錄不受影響。`}
+                  destructive
+                  onConfirm={async () => {
+                    if (!(await onRemoveExercise(exercise.exerciseId))) setError("動作尚未移除，請查看雲端狀態後重試。");
+                  }}
+                >
+                  <button type="button" className={`${secondary} text-destructive`}>移除本次新增動作</button>
+                </Confirm>
+              ) : (
+                <button
+                  type="button"
+                  className={`${secondary} text-destructive`}
+                  onClick={async () => {
+                    if (!(await onRemoveExercise(exercise.exerciseId))) setError("動作尚未移除，請查看雲端狀態後重試。");
+                  }}
+                >
+                  移除本次新增動作
+                </button>
+              )
+            )}
           </section>
         );
       })}
+      {!historical && library && templates && onAddExercises && (
+        <>
+          <button type="button" className={`${secondary} w-full`} onClick={() => setPickerOpen(true)}>
+            ＋ 新增訓練動作
+          </button>
+          <ExistingExercisePicker
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            session={session}
+            library={library}
+            templates={templates}
+            onAdd={onAddExercises}
+          />
+        </>
+      )}
       {error && (
         <p
           role="alert"
