@@ -11,6 +11,7 @@ import {
 import { SessionEditor } from "./SessionEditor";
 import { TemplateEditor } from "./TemplateEditor";
 import { WorkoutHistoryCalendar } from "./WorkoutHistoryCalendar";
+import { addExistingExercises, removeTemporaryExercise } from "@/lib/fitness/session-exercises";
 import { BackButton, card, input, primary, secondary, Confirm, Empty } from "./shared";
 
 export function WorkoutPanel({ data, update }: { data: FitnessData; update: FitnessUpdate }) {
@@ -33,7 +34,30 @@ export function WorkoutPanel({ data, update }: { data: FitnessData; update: Fitn
       <SessionEditor
         session={data.draft}
         history={data.sessions}
+        library={data.exerciseLibrary}
+        templates={data.templates}
         onChange={(draft) => update((d) => ({ ...d, draft }))}
+        onAddExercises={(ids, preferredTemplateId) =>
+          update((d) =>
+            d.draft
+              ? {
+                  ...d,
+                  draft: addExistingExercises(
+                    d.draft,
+                    ids,
+                    d.exerciseLibrary,
+                    d.templates,
+                    preferredTemplateId,
+                  ),
+                }
+              : d,
+          )
+        }
+        onRemoveExercise={(exerciseId) =>
+          update((d) =>
+            d.draft ? { ...d, draft: removeTemporaryExercise(d.draft, exerciseId) } : d,
+          )
+        }
         onFinish={async () => {
           update((d) =>
             d.draft
