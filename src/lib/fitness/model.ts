@@ -1,4 +1,30 @@
-export type WeightEntry = { id: string; date: string; weight: number; note: string };
+export const BODY_METRICS = [
+  "weight", "skeletalMuscleMass", "bodyFatPercentage", "fatMass",
+  "leftArmMuscle", "rightArmMuscle", "leftLegMuscle", "rightLegMuscle", "trunkMuscle",
+] as const;
+export type BodyMetric = (typeof BODY_METRICS)[number];
+export type MeasurementSource = "manual" | "fitdays_excel" | "fitdays_image" | "apple_health";
+export type WeightEntry = {
+  id: string;
+  date: string;
+  weight: number;
+  note: string;
+  measuredAt?: string;
+  skeletalMuscleMass?: number | null;
+  skeletalMusclePercentage?: number | null;
+  bodyFatPercentage?: number | null;
+  fatMass?: number | null;
+  leftArmMuscle?: number | null;
+  rightArmMuscle?: number | null;
+  leftLegMuscle?: number | null;
+  rightLegMuscle?: number | null;
+  trunkMuscle?: number | null;
+  source?: MeasurementSource;
+  provenance?: Partial<Record<BodyMetric | "skeletalMusclePercentage", {
+    source: MeasurementSource;
+    calculated: boolean;
+  }>>;
+};
 export type LibraryExercise = {
   id: string;
   name: string;
@@ -407,3 +433,4 @@ export function reachedRepTarget(
     sets.every((s) => s.completed && validSet(s) && s.weight === load && s.reps! >= target.maxReps)
   );
 }
+

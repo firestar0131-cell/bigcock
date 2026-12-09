@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/fitness.test.mjs tests/fitness-v1.1.test.mjs tests/fitness-persistence.test.mjs tests/fitness-calendar.test.mjs tests/fitness-session-exercises.test.mjs",
+    "test": "node --test tests/fitness.test.mjs tests/fitness-v1.1.test.mjs tests/fitness-persistence.test.mjs tests/fitness-calendar.test.mjs tests/fitness-session-exercises.test.mjs tests/body-composition.test.mjs",
     "format": "prettier --write .",
     "test:fitness-cloud": "node tests/fitness-cloud.integration.mjs"
   },
@@ -92,3 +92,4 @@
     "vite": "8.1.5"
   }
 }
+
