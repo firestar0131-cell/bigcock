@@ -1,5 +1,5 @@
 import type { FitnessUpdate } from "@/lib/fitness/sync";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   localDate,
   startWorkout,
@@ -10,6 +10,7 @@ import {
 } from "@/lib/fitness/model";
 import { SessionEditor } from "./SessionEditor";
 import { TemplateEditor } from "./TemplateEditor";
+import { WorkoutHistoryCalendar } from "./WorkoutHistoryCalendar";
 import { BackButton, card, input, primary, secondary, Confirm, Empty } from "./shared";
 
 export function WorkoutPanel({ data, update }: { data: FitnessData; update: FitnessUpdate }) {
@@ -17,6 +18,13 @@ export function WorkoutPanel({ data, update }: { data: FitnessData; update: Fitn
   const [editing, setEditing] = useState<WorkoutSession | null>(null);
   const [restDate, setRestDate] = useState(localDate);
   const [message, setMessage] = useState("");
+  const [historyView, setHistoryView] = useState<"calendar" | "list">("calendar");
+  const [openSessionId, setOpenSessionId] = useState<string | null>(null);
+  useEffect(() => {
+    if (historyView === "list" && openSessionId) {
+      document.getElementById(`history-session-${openSessionId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [historyView, openSessionId]);
   const template = data.templates.find((t) => t.id === templateId);
   if (data.draft)
     return (
@@ -179,7 +187,24 @@ export function WorkoutPanel({ data, update }: { data: FitnessData; update: Fitn
         )}
       </section>
       <section className="space-y-3">
-        <h2 className="font-disp text-xl font-bold">訓練歷史</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-disp text-xl font-bold">訓練歷史</h2>
+          <div className="flex rounded-xl bg-ink/5 p-1" role="group" aria-label="歷史紀錄檢視模式">
+            <button type="button" className={`${secondary} ${historyView === "calendar" ? "bg-ink text-paper" : ""}`} aria-pressed={historyView === "calendar"} onClick={() => setHistoryView("calendar")}>月曆</button>
+            <button type="button" className={`${secondary} ${historyView === "list" ? "bg-ink text-paper" : ""}`} aria-pressed={historyView === "list"} onClick={() => setHistoryView("list")}>列表</button>
+          </div>
+        </div>
+        {historyView === "calendar" && (
+          <WorkoutHistoryCalendar
+            sessions={data.sessions}
+            templates={data.templates}
+            onOpen={(id) => {
+              setOpenSessionId(id);
+              setHistoryView("list");
+            }}
+          />
+        )}
+        {historyView === "list" && <>
         {!data.sessions.length && !data.restDays.length && !data.coachSessions.length && (
           <Empty>尚無訓練紀錄。完成第一堂訓練後，就能在這裡回顧。</Empty>
         )}
@@ -195,8 +220,8 @@ export function WorkoutPanel({ data, update }: { data: FitnessData; update: Fitn
           )
           .map((item) =>
             item.session ? (
-              <article key={item.id} className={card}>
-                <details>
+              <article key={item.id} id={`history-session-${item.id}`} className={card}>
+                <details key={`${item.id}-${openSessionId === item.id}`} defaultOpen={openSessionId === item.id}>
                   <summary className="min-h-12 cursor-pointer">
                     <span className="text-xs text-muted">{item.date}</span>
                     <span className="ml-3 font-bold">{item.session.name}</span>
@@ -264,8 +289,10 @@ export function WorkoutPanel({ data, update }: { data: FitnessData; update: Fitn
               </article>
             ),
           )}
+        </>}
       </section>
     </div>
   );
 }
+
 
