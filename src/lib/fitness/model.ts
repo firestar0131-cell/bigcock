@@ -31,7 +31,7 @@ export type SetRecord = {
 export type ExerciseSession = {
   exerciseId: string;
   name: string;
-  temporary?: boolean;
+  temporary?: boolean | undefined;
   minReps: number;
   maxReps: number;
   plannedSets: number;

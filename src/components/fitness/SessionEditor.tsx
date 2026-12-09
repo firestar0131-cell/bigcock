@@ -287,36 +287,45 @@ export function SessionEditor({
                 完成此動作
               </button>
             </div>
-            {!historical && exercise.temporary && onRemoveExercise && (
-              hasExerciseData(exercise) ? (
+            {!historical &&
+              exercise.temporary &&
+              onRemoveExercise &&
+              (hasExerciseData(exercise) ? (
                 <Confirm
                   title="移除這個動作？"
                   description={`${exercise.name} 已輸入的重量、次數及完成組數會從本次訓練移除。動作庫、模板與過去紀錄不受影響。`}
                   destructive
                   onConfirm={async () => {
-                    if (!(await onRemoveExercise(exercise.exerciseId))) setError("動作尚未移除，請查看雲端狀態後重試。");
+                    if (!(await onRemoveExercise(exercise.exerciseId)))
+                      setError("動作尚未移除，請查看雲端狀態後重試。");
                   }}
                 >
-                  <button type="button" className={`${secondary} text-destructive`}>移除本次新增動作</button>
+                  <button type="button" className={`${secondary} text-destructive`}>
+                    移除本次新增動作
+                  </button>
                 </Confirm>
               ) : (
                 <button
                   type="button"
                   className={`${secondary} text-destructive`}
                   onClick={async () => {
-                    if (!(await onRemoveExercise(exercise.exerciseId))) setError("動作尚未移除，請查看雲端狀態後重試。");
+                    if (!(await onRemoveExercise(exercise.exerciseId)))
+                      setError("動作尚未移除，請查看雲端狀態後重試。");
                   }}
                 >
                   移除本次新增動作
                 </button>
-              )
-            )}
+              ))}
           </section>
         );
       })}
       {!historical && library && templates && onAddExercises && (
         <>
-          <button type="button" className={`${secondary} w-full`} onClick={() => setPickerOpen(true)}>
+          <button
+            type="button"
+            className={`${secondary} w-full`}
+            onClick={() => setPickerOpen(true)}
+          >
             ＋ 新增訓練動作
           </button>
           <ExistingExercisePicker

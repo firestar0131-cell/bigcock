@@ -61,12 +61,13 @@ export function addExistingExercises(
 }
 
 export function hasExerciseData(exercise: ExerciseSession): boolean {
-  return exercise.sets.some(
-    (set) => set.weight !== null || set.reps !== null || set.completed,
-  );
+  return exercise.sets.some((set) => set.weight !== null || set.reps !== null || set.completed);
 }
 
-export function removeTemporaryExercise(session: WorkoutSession, exerciseId: string): WorkoutSession {
+export function removeTemporaryExercise(
+  session: WorkoutSession,
+  exerciseId: string,
+): WorkoutSession {
   if (!session.exercises.some((item) => item.exerciseId === exerciseId && item.temporary))
     return session;
   return {

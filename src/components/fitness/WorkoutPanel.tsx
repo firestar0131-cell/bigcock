@@ -55,9 +55,7 @@ export function WorkoutPanel({ data, update }: { data: FitnessData; update: Fitn
         }
         onRemoveExercise={(exerciseId) =>
           update((d) =>
-            d.draft
-              ? { ...d, draft: removeTemporaryExercise(d.draft, exerciseId) }
-              : d,
+            d.draft ? { ...d, draft: removeTemporaryExercise(d.draft, exerciseId) } : d,
           )
         }
         onFinish={async () => {

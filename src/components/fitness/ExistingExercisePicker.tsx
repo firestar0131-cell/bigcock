@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { normalizeExerciseName, type LibraryExercise, type WorkoutSession, type WorkoutTemplate } from "@/lib/fitness/model";
+import {
+  normalizeExerciseName,
+  type LibraryExercise,
+  type WorkoutSession,
+  type WorkoutTemplate,
+} from "@/lib/fitness/model";
 import {
   exerciseDefaults,
   exerciseGroups,
@@ -70,33 +75,57 @@ export function ExistingExercisePicker({
           </label>
           <label className="block text-sm">
             訓練群組
-            <select className={`${input} mt-1`} value={group} onChange={(event) => setGroup(event.target.value)}>
+            <select
+              className={`${input} mt-1`}
+              value={group}
+              onChange={(event) => setGroup(event.target.value)}
+            >
               <option value="all">所有群組與動作庫</option>
               {templates.map((template) => (
-                <option key={template.id} value={template.id}>{template.name}</option>
+                <option key={template.id} value={template.id}>
+                  {template.name}
+                </option>
               ))}
             </select>
           </label>
           <div className="space-y-2" role="group" aria-label="選擇訓練動作">
-            {options.length === 0 && <p className="py-4 text-sm text-muted">沒有符合條件的動作。</p>}
+            {options.length === 0 && (
+              <p className="py-4 text-sm text-muted">沒有符合條件的動作。</p>
+            )}
             {options.map((exercise) => {
               const groups = exerciseGroups(exercise.id, templates);
               const alreadyAdded = added.has(exercise.id);
               const checked = selected.includes(exercise.id);
-              const defaults = exerciseDefaults(exercise, templates, group === "all" ? undefined : group);
+              const defaults = exerciseDefaults(
+                exercise,
+                templates,
+                group === "all" ? undefined : group,
+              );
               return (
-                <label key={exercise.id} className={`flex min-h-14 items-center gap-3 rounded-xl border border-ink/10 p-3 ${alreadyAdded ? "opacity-60" : "cursor-pointer"}`}>
+                <label
+                  key={exercise.id}
+                  className={`flex min-h-14 items-center gap-3 rounded-xl border border-ink/10 p-3 ${alreadyAdded ? "opacity-60" : "cursor-pointer"}`}
+                >
                   <input
                     type="checkbox"
                     className="size-5 shrink-0 accent-ink"
                     checked={alreadyAdded || checked}
                     disabled={alreadyAdded || busy}
-                    onChange={() => setSelected((current) => checked ? current.filter((id) => id !== exercise.id) : [...current, exercise.id])}
+                    onChange={() =>
+                      setSelected((current) =>
+                        checked
+                          ? current.filter((id) => id !== exercise.id)
+                          : [...current, exercise.id],
+                      )
+                    }
                     aria-label={`${exercise.name}${alreadyAdded ? "，已加入" : ""}`}
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{exercise.name}</span>
-                    <span className="block text-xs text-muted">{groups.length ? groups.map((item) => item.name).join("、") : "動作庫"} · 預設 {defaults.plannedSets} 組</span>
+                    <span className="block text-xs text-muted">
+                      {groups.length ? groups.map((item) => item.name).join("、") : "動作庫"} · 預設{" "}
+                      {defaults.plannedSets} 組
+                    </span>
                   </span>
                   {alreadyAdded && <span className="shrink-0 text-xs font-bold">已加入</span>}
                 </label>
@@ -105,7 +134,11 @@ export function ExistingExercisePicker({
           </div>
         </div>
         <DrawerFooter className="border-t border-ink/10 bg-paper">
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <button
             type="button"
             className={primary}
@@ -123,7 +156,9 @@ export function ExistingExercisePicker({
           >
             加入 {selected.length} 個動作
           </button>
-          <button type="button" className={secondary} onClick={close}>取消</button>
+          <button type="button" className={secondary} onClick={close}>
+            取消
+          </button>
         </DrawerFooter>
       </DrawerContent>
     </Drawer>
