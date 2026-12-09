@@ -109,16 +109,7 @@ export function WeightChart({ entries }: { entries: WeightEntry[] }) {
                       ? [chart[0]!.timestamp - 43200000, chart[0]!.timestamp + 43200000]
                       : ["dataMin", "dataMax"]
                   }
-                  {...(chart.length === 1 ? { ticks: [chart[0]!.timestamp] } : {})}
-                  minTickGap={24}
-                  scale="time"
-                  tickFormatter={(v) => localDate(new Date(v)).slice(5)}
-                  tick={{ fontSize: 11 }}
-                />
-                <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11 }} width={66} unit="kg" />
-                <Tooltip
-                  labelFormatter={(v) => localDate(new Date(Number(v)))}
-                  formatter={(v: number, name: string) => [`${v.toFixed(2)} kg`, name]}
+                  {...(chart.length === 1 ? { ticks: [chart[0]...[truncated]                  formatter={(v: number, name: string) => [`${v.toFixed(2)} kg`, name]}
                 />
                 <Line
                   data={chart}
@@ -170,13 +161,12 @@ export function WeightChart({ entries }: { entries: WeightEntry[] }) {
 export function WeightPanel({ data, update }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [mode, setMode] = useState<"quick" | "full">("quick");
-  const [measuredAt, setMeasuredAt] = useState(() => new Date().toLocaleString("sv-SE").replace(" ", "T").slice(0, 16));
+  const [measuredAt, setMeasuredAt] = useState(() =>
+    new Date().toLocaleString("sv-SE").replace(" ", "T").slice(0, 16),
+  );
   const [values, setValues] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
-  const [message, setMessage] = useState("");
-  const [saving, setSaving] = useState(false);
-  function reset() {
-    setEditing(null);
+  c...[truncated]    setEditing(null);
     setMeasuredAt(new Date().toLocaleString("sv-SE").replace(" ", "T").slice(0, 16));
     setValues({});
     setNote("");
@@ -212,7 +202,11 @@ export function WeightPanel({ data, update }: Props) {
       const raw = values[key]?.trim();
       if (raw) {
         const amount = Number(raw);
-        if (!Number.isFinite(amount) || amount <= 0 || amount > (key === "bodyFatPercentage" ? 100 : 500)) {
+        if (
+          !Number.isFinite(amount) ||
+          amount <= 0 ||
+          amount > (key === "bodyFatPercentage" ? 100 : 500)
+        ) {
           setMessage("請檢查體組成數值；空白代表尚未測量，不可用 0 代替。");
           return;
         }
@@ -222,7 +216,8 @@ export function WeightPanel({ data, update }: Props) {
     const provenance = { ...previous?.provenance };
     for (const { key } of METRICS) {
       const next = key === "weight" ? value : extras[key];
-      if (next !== previous?.[key] && next != null) provenance[key] = { source: "manual", calculated: false };
+      if (next !== previous?.[key] && next != null)
+        provenance[key] = { source: "manual", calculated: false };
       if (next == null) delete provenance[key];
     }
     const entry: WeightEntry = {
@@ -230,8 +225,7 @@ export function WeightPanel({ data, update }: Props) {
       date,
       weight: value,
       note: note.trim(),
-      measuredAt: timestamp.toISOString(),
-      source: "manual",
+...[truncated]      source: "manual",
       provenance,
       ...extras,
     };
@@ -253,8 +247,20 @@ export function WeightPanel({ data, update }: Props) {
       <form onSubmit={save} className={`${card} space-y-3`}>
         <h2 className="font-bold">{editing ? "編輯體組成紀錄" : "新增量測紀錄"}</h2>
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="輸入模式">
-          <button type="button" className={`${secondary} ${mode === "quick" ? "!bg-ink !text-paper" : ""}`} onClick={() => setMode("quick")}>快速記錄體重</button>
-          <button type="button" className={`${secondary} ${mode === "full" ? "!bg-ink !text-paper" : ""}`} onClick={() => setMode("full")}>完整體組成</button>
+          <button
+            type="button"
+            className={`${secondary} ${mode === "quick" ? "!bg-ink !text-paper" : ""}`}
+            onClick={() => setMode("quick")}
+          >
+            快速記錄體重
+          </button>
+          <button
+            type="button"
+            className={`${secondary} ${mode === "full" ? "!bg-ink !text-paper" : ""}`}
+            onClick={() => setMode("full")}
+          >
+            完整體組成
+          </button>
         </div>
         <label className="block text-sm">
           體重 kg
@@ -283,11 +289,26 @@ export function WeightPanel({ data, update }: Props) {
             onChange={(e) => setMeasuredAt(e.target.value)}
           />
         </label>
-        {mode === "full" && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {METRICS.slice(1).map(({ key, label, unit }) => <label key={key} className="block text-sm">{label} {unit}
-            <input className={`${input} mt-1`} type="number" inputMode="decimal" min="0.001" max={key === "bodyFatPercentage" ? "100" : "500"} step="any" placeholder="尚未測量" value={values[key] ?? ""} onChange={(e) => setValues((current) => ({ ...current, [key]: e.target.value }))} />
-          </label>)}
-        </div>}
+        {mode === "full" && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {METRICS.slice(1).map(({ key, label, unit }) => (
+              <label key={key} className="block text-sm">
+                {label} {unit}
+                <input
+                  className={`${input} mt-1`}
+                  type="number"
+                  inputMode="decimal"
+                  min="0.001"
+                  max={key === "bodyFatPercentage" ? "100" : "500"}
+                  step="any"
+                  placeholder="尚未測量"
+                  value={values[key] ?? ""}
+                  onChange={(e) => setValues((current) => ({ ...current, [key]: e.target.value }))}
+                />
+              </label>
+            ))}
+          </div>
+        )}
         <label className="block text-sm">
           備註（選填）
           <input
@@ -321,12 +342,16 @@ export function WeightPanel({ data, update }: Props) {
         {[...data.weights]
           .sort((a, b) => (b.measuredAt ?? b.date).localeCompare(a.measuredAt ?? a.date))
           .map((e) => (
-            <article key={e.id} className="border-t border-ink/10 pt-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs text-muted">{measurementLabel(e)}</p>
+          ...[truncated]                  <p className="text-xs text-muted">{measurementLabel(e)}</p>
                   <p className="font-disp text-xl font-bold">{e.weight.toFixed(2)} kg</p>
-                  <p className="text-xs text-muted">{METRICS.slice(1).filter(({ key }) => e[key] != null).map(({ key, label, unit }) => `${label} ${Number(e[key]).toFixed(1)} ${unit}`).join(" · ")}</p>
+                  <p className="text-xs text-muted">
+                    {METRICS.slice(1)
+                      .filter(({ key }) => e[key] != null)
+                      .map(
+                        ({ key, label, unit }) => `${label} ${Number(e[key]).toFixed(1)} ${unit}`,
+                      )
+                      .join(" · ")}
+                  </p>
                 </div>
                 <div className="flex gap-1">
                   <button
@@ -334,8 +359,19 @@ export function WeightPanel({ data, update }: Props) {
                     aria-label={`編輯 ${e.date} 體重`}
                     onClick={() => {
                       setEditing(e.id);
-                      setMeasuredAt(e.measuredAt ? new Date(e.measuredAt).toLocaleString("sv-SE").replace(" ", "T").slice(0, 16) : `${e.date}T12:00`);
-                      setValues(Object.fromEntries(METRICS.map(({ key }) => [key, e[key] == null ? "" : String(e[key])])));
+                      setMeasuredAt(
+                        e.measuredAt
+                          ? new Date(e.measuredAt)
+                              .toLocaleString("sv-SE")
+                              .replace(" ", "T")
+                              .slice(0, 16)
+                          : `${e.date}T12:00`,
+                      );
+                      setValues(
+                        Object.fromEntries(
+                          METRICS.map(({ key }) => [key, e[key] == null ? "" : String(e[key])]),
+                        ),
+                      );
                       setMode("full");
                       setNote(e.note);
                       setMessage("");
@@ -352,21 +388,7 @@ export function WeightPanel({ data, update }: Props) {
                       if (
                         (await update((d) => ({
                           ...d,
-                          weights: d.weights.filter((w) => w.id !== e.id),
-                        }))) &&
-                        editing === e.id
-                      )
-                        reset();
-                    }}
-                  >
-                    <button
-                      className={`${secondary} text-destructive`}
-                      aria-label={`刪除 ${e.date} 體重`}
-                    >
-                      刪除
-                    </button>
-                  </Confirm>
-                </div>
+                          w...[truncated]                </div>
               </div>
               {e.note && <p className="mt-2 break-words text-sm text-muted">{e.note}</p>}
             </article>
@@ -375,5 +397,3 @@ export function WeightPanel({ data, update }: Props) {
     </div>
   );
 }
-
-

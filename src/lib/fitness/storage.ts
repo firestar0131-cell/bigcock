@@ -17,7 +17,10 @@ const positive = z.number().finite().positive();
 const measurementSource = z.enum(["manual", "fitdays_excel", "fitdays_image", "apple_health"]);
 const optionalMeasurement = z.number().finite().positive().max(500).nullable().optional();
 const bodyMeasurement = z.object({
-  id, date, weight: positive.max(500), note: z.string(),
+  id,
+  date,
+  weight: positive.max(500),
+  note: z.string(),
   measuredAt: z.string().datetime({ offset: true }).optional(),
   skeletalMuscleMass: optionalMeasurement,
   skeletalMusclePercentage: z.number().finite().positive().max(100).nullable().optional(),
@@ -179,4 +182,3 @@ export function saveFitness(
     storage.setItem(FITNESS_V1_BACKUP_KEY, previous);
   storage.setItem(FITNESS_STORAGE_KEY, JSON.stringify(data));
 }
-

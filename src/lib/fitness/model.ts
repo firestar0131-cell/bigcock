@@ -1,6 +1,13 @@
 export const BODY_METRICS = [
-  "weight", "skeletalMuscleMass", "bodyFatPercentage", "fatMass",
-  "leftArmMuscle", "rightArmMuscle", "leftLegMuscle", "rightLegMuscle", "trunkMuscle",
+  "weight",
+  "skeletalMuscleMass",
+  "bodyFatPercentage",
+  "fatMass",
+  "leftArmMuscle",
+  "rightArmMuscle",
+  "leftLegMuscle",
+  "rightLegMuscle",
+  "trunkMuscle",
 ] as const;
 export type BodyMetric = (typeof BODY_METRICS)[number];
 export type MeasurementSource = "manual" | "fitdays_excel" | "fitdays_image" | "apple_health";
@@ -20,10 +27,17 @@ export type WeightEntry = {
   rightLegMuscle?: number | null | undefined;
   trunkMuscle?: number | null | undefined;
   source?: MeasurementSource | undefined;
-  provenance?: Partial<Record<BodyMetric | "skeletalMusclePercentage", {
-    source: MeasurementSource;
-    calculated: boolean;
-  }>> | undefined;
+  provenance?:
+    | Partial<
+        Record<
+          BodyMetric | "skeletalMusclePercentage",
+          {
+            source: MeasurementSource;
+            calculated: boolean;
+          }
+        >
+      >
+    | undefined;
 };
 export type LibraryExercise = {
   id: string;
@@ -159,12 +173,7 @@ export function ensureSharedExercises(data: FitnessData): FitnessData {
   }
   return missing.length
     ? { ...data, exerciseLibrary: [...data.exerciseLibrary, ...missing] }
-    : data;
-}
-
-export const DEFAULT_TEMPLATES: WorkoutTemplate[] = [
-  {
-    id: "legs",
+    : data;...[truncated]    id: "legs",
     name: "LEG DAY",
     exercises: [
       exercise("squat", "Squat", 4, 6, 8),
@@ -219,12 +228,7 @@ export function emptyFitness(): FitnessData {
 export function localDate(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
-export function shiftDate(date: string, days: number): string {
-  const d = new Date(`${date}T12:00:00`);
-  d.setDate(d.getDate() + days);
-  return localDate(d);
-}
-export function validDate(date: string): boolean {
+export function shiftDate(date: string, days: number): st...[truncated]export function validDate(date: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && localDate(new Date(`${date}T12:00:00`)) === date;
 }
 export function weekStart(date: string): string {
@@ -277,14 +281,7 @@ export function weeklyTrend(entries: WeightEntry[]) {
     .map(([date, items]) => ({
       date,
       average: items.reduce((sum, e) => sum + e.weight, 0) / items.length,
-      count: items.length,
-    }));
-}
-export function blankSet(): SetRecord {
-  return { id: crypto.randomUUID(), weight: null, reps: null, completed: false };
-}
-export function startWorkout(template: WorkoutTemplate): WorkoutSession {
-  return {
+      count: items.length...[truncated]  return {
     id: crypto.randomUUID(),
     templateId: template.id,
     name: template.name,
@@ -433,4 +430,3 @@ export function reachedRepTarget(
     sets.every((s) => s.completed && validSet(s) && s.weight === load && s.reps! >= target.maxReps)
   );
 }
-

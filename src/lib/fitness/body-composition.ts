@@ -13,11 +13,20 @@ export const METRICS: { key: BodyMetric; label: string; unit: string; digits: nu
 ];
 export const LIMBS = METRICS.slice(4).map((metric) => metric.key);
 export function measurementTime(entry: WeightEntry): number {
-  return entry.measuredAt ? new Date(entry.measuredAt).getTime() : new Date(`${entry.date}T12:00:00`).getTime();
+  return entry.measuredAt
+    ? new Date(entry.measuredAt).getTime()
+    : new Date(`${entry.date}T12:00:00`).getTime();
 }
 export function measurementLabel(entry: WeightEntry): string {
   return entry.measuredAt
-    ? new Intl.DateTimeFormat("zh-TW", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(entry.measuredAt))
+    ? new Intl.DateTimeFormat("zh-TW", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(new Date(entry.measuredAt))
     : entry.date;
 }
 export function latestForMetric(entries: WeightEntry[], metric: BodyMetric) {
@@ -26,11 +35,14 @@ export function latestForMetric(entries: WeightEntry[], metric: BodyMetric) {
     .sort((a, b) => measurementTime(b) - measurementTime(a));
 }
 export function latestCompleteLimbs(entries: WeightEntry[]) {
-  return [...entries]
-    .filter((entry) => LIMBS.every((metric) => typeof entry[metric] === "number" && Number.isFinite(entry[metric])))
-    .sort((a, b) => measurementTime(b) - measurementTime(a))[0] ?? null;
+  return (
+    [...entries]
+      .filter((entry) =>
+        LIMBS.every(
+          (metric) => typeof entry[metric] === "number" && Number.isFinite(entry[metric]),
+        ),
+      )
+      .sort((a, b) => measurementTime(b) - measurementTime(a))[0] ?? null
+  );
 }
-export function formatMetric(value: number | null | undefined, digits: number, unit: string) {
-  return value == null ? "尚未測量" : `${value.toFixed(digits)} ${unit}`;
-}
-
+export function formatMetric(value: number | null | undefined, digits: number, u...[truncated]
