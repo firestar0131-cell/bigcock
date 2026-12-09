@@ -14,6 +14,26 @@ export const FITNESS_V1_BACKUP_KEY = "burnlog.fitness.v1.backup";
 const date = z.string().refine(validDate);
 const id = z.string().min(1);
 const positive = z.number().finite().positive();
+const measurementSource = z.enum(["manual", "fitdays_excel", "fitdays_image", "apple_health"]);
+const optionalMeasurement = z.number().finite().positive().max(500).nullable().optional();
+const bodyMeasurement = z.object({
+  id,
+  date,
+  weight: positive.max(500),
+  note: z.string(),
+  measuredAt: z.string().datetime({ offset: true }).optional(),
+  skeletalMuscleMass: optionalMeasurement,
+  skeletalMusclePercentage: z.number().finite().positive().max(100).nullable().optional(),
+  bodyFatPercentage: z.number().finite().min(0).max(100).nullable().optional(),
+  fatMass: optionalMeasurement,
+  leftArmMuscle: optionalMeasurement,
+  rightArmMuscle: optionalMeasurement,
+  leftLegMuscle: optionalMeasurement,
+  rightLegMuscle: optionalMeasurement,
+  trunkMuscle: optionalMeasurement,
+  source: measurementSource.optional(),
+  provenance: z.record(z.object({ source: measurementSource, calculated: z.boolean() })).optional(),
+});
 const restSeconds = z.number().int().min(0).max(3600);
 const restTimer = z
   .object({
@@ -91,6 +111,7 @@ export const fitnessSchema = legacySchema
     version: z.literal(2),
     exerciseLibrary: z.array(libraryExercise),
     coachSessions: z.array(date).default([]),
+    weights: z.array(bodyMeasurement),
   })
   .transform((data) => ensureSharedExercises(ensureUpperTemplate(data)));
 
