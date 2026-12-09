@@ -45,4 +45,6 @@ export function latestCompleteLimbs(entries: WeightEntry[]) {
       .sort((a, b) => measurementTime(b) - measurementTime(a))[0] ?? null
   );
 }
-export function formatMetric(value: number | null | undefined, digits: number, u...[truncated]
+export function formatMetric(value: number | null | undefined, digits: number, unit: string) {
+  return value == null ? "尚未測量" : `${value.toFixed(digits)} ${unit}`;
+}

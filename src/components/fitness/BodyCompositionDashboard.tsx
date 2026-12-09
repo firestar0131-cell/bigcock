@@ -54,7 +54,11 @@ function BodyFigure({ entry }: { entry: WeightEntry }) {
               textAnchor="middle"
               dominantBaseline="middle"
               fontSize="7"
-...[truncated]            <title>
+              className="fill-ink"
+            >
+              {Number(entry[key]).toFixed(1)}
+            </text>
+            <title>
               {label} {Number(entry[key]).toFixed(1)} kg
             </title>
           </g>
@@ -99,7 +103,22 @@ export function BodyCompositionDashboard({ entries }: { entries: WeightEntry[] }
                 {formatMetric(value, digits, unit)}
               </p>
               <p className="text-xs text-muted">{latest ? measurementLabel(latest) : "尚無紀錄"}</p>
-          ...[truncated]      </section>
+              <p className="text-xs text-muted">
+                {delta === null
+                  ? "前次差異：尚無紀錄"
+                  : `前次差異：${delta > 0 ? "+" : ""}${delta.toFixed(digits)} ${key === "bodyFatPercentage" ? "百分點" : unit}`}
+              </p>
+              <button
+                className={`${secondary} mt-auto text-left`}
+                onClick={() => setTrend(trend === key ? null : key)}
+                aria-expanded={trend === key}
+              >
+                查看{label}趨勢
+              </button>
+            </article>
+          );
+        })}
+      </section>
       {trendMeta && (
         <section className={`${card} space-y-2`} aria-label={`${trendMeta.label}歷史趨勢`}>
           <div className="flex items-center justify-between">

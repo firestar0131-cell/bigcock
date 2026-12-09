@@ -109,7 +109,16 @@ export function WeightChart({ entries }: { entries: WeightEntry[] }) {
                       ? [chart[0]!.timestamp - 43200000, chart[0]!.timestamp + 43200000]
                       : ["dataMin", "dataMax"]
                   }
-                  {...(chart.length === 1 ? { ticks: [chart[0]...[truncated]                  formatter={(v: number, name: string) => [`${v.toFixed(2)} kg`, name]}
+                  {...(chart.length === 1 ? { ticks: [chart[0]!.timestamp] } : {})}
+                  minTickGap={24}
+                  scale="time"
+                  tickFormatter={(v) => localDate(new Date(v)).slice(5)}
+                  tick={{ fontSize: 11 }}
+                />
+                <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11 }} width={66} unit="kg" />
+                <Tooltip
+                  labelFormatter={(v) => localDate(new Date(Number(v)))}
+                  formatter={(v: number, name: string) => [`${v.toFixed(2)} kg`, name]}
                 />
                 <Line
                   data={chart}
@@ -166,7 +175,10 @@ export function WeightPanel({ data, update }: Props) {
   );
   const [values, setValues] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
-  c...[truncated]    setEditing(null);
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  function reset() {
+    setEditing(null);
     setMeasuredAt(new Date().toLocaleString("sv-SE").replace(" ", "T").slice(0, 16));
     setValues({});
     setNote("");
@@ -225,7 +237,8 @@ export function WeightPanel({ data, update }: Props) {
       date,
       weight: value,
       note: note.trim(),
-...[truncated]      source: "manual",
+      measuredAt: timestamp.toISOString(),
+      source: "manual",
       provenance,
       ...extras,
     };
@@ -342,7 +355,10 @@ export function WeightPanel({ data, update }: Props) {
         {[...data.weights]
           .sort((a, b) => (b.measuredAt ?? b.date).localeCompare(a.measuredAt ?? a.date))
           .map((e) => (
-          ...[truncated]                  <p className="text-xs text-muted">{measurementLabel(e)}</p>
+            <article key={e.id} className="border-t border-ink/10 pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs text-muted">{measurementLabel(e)}</p>
                   <p className="font-disp text-xl font-bold">{e.weight.toFixed(2)} kg</p>
                   <p className="text-xs text-muted">
                     {METRICS.slice(1)
@@ -388,7 +404,21 @@ export function WeightPanel({ data, update }: Props) {
                       if (
                         (await update((d) => ({
                           ...d,
-                          w...[truncated]                </div>
+                          weights: d.weights.filter((w) => w.id !== e.id),
+                        }))) &&
+                        editing === e.id
+                      )
+                        reset();
+                    }}
+                  >
+                    <button
+                      className={`${secondary} text-destructive`}
+                      aria-label={`刪除 ${e.date} 體重`}
+                    >
+                      刪除
+                    </button>
+                  </Confirm>
+                </div>
               </div>
               {e.note && <p className="mt-2 break-words text-sm text-muted">{e.note}</p>}
             </article>

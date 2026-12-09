@@ -173,7 +173,12 @@ export function ensureSharedExercises(data: FitnessData): FitnessData {
   }
   return missing.length
     ? { ...data, exerciseLibrary: [...data.exerciseLibrary, ...missing] }
-    : data;...[truncated]    id: "legs",
+    : data;
+}
+
+export const DEFAULT_TEMPLATES: WorkoutTemplate[] = [
+  {
+    id: "legs",
     name: "LEG DAY",
     exercises: [
       exercise("squat", "Squat", 4, 6, 8),
@@ -228,7 +233,12 @@ export function emptyFitness(): FitnessData {
 export function localDate(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
-export function shiftDate(date: string, days: number): st...[truncated]export function validDate(date: string): boolean {
+export function shiftDate(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return localDate(d);
+}
+export function validDate(date: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && localDate(new Date(`${date}T12:00:00`)) === date;
 }
 export function weekStart(date: string): string {
@@ -281,7 +291,14 @@ export function weeklyTrend(entries: WeightEntry[]) {
     .map(([date, items]) => ({
       date,
       average: items.reduce((sum, e) => sum + e.weight, 0) / items.length,
-      count: items.length...[truncated]  return {
+      count: items.length,
+    }));
+}
+export function blankSet(): SetRecord {
+  return { id: crypto.randomUUID(), weight: null, reps: null, completed: false };
+}
+export function startWorkout(template: WorkoutTemplate): WorkoutSession {
+  return {
     id: crypto.randomUUID(),
     templateId: template.id,
     name: template.name,
