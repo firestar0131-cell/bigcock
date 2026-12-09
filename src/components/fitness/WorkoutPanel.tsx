@@ -1,5 +1,5 @@
 import type { FitnessUpdate } from "@/lib/fitness/sync";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   localDate,
   startWorkout,
@@ -10,6 +10,7 @@ import {
 } from "@/lib/fitness/model";
 import { SessionEditor } from "./SessionEditor";
 import { TemplateEditor } from "./TemplateEditor";
+import { WorkoutHistoryCalendar } from "./WorkoutHistoryCalendar";
 import { BackButton, card, input, primary, secondary, Confirm, Empty } from "./shared";
 
 export function WorkoutPanel({ data, update }: { data: FitnessData; update: FitnessUpdate }) {
@@ -17,6 +18,15 @@ export function WorkoutPanel({ data, update }: { data: FitnessData; update: Fitn
   const [editing, setEditing] = useState<WorkoutSession | null>(null);
   const [restDate, setRestDate] = useState(localDate);
   const [message, setMessage] = useState("");
+  const [historyView, setHistoryView] = useState<"calendar" | "list">("calendar");
+  const [openSessionId, setOpenSessionId] = useState<string | null>(null);
+  useEffect(() => {
+    if (historyView === "list" && openSessionId) {
+      document
+        .getElementById(`history-session-${openSessionId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [historyView, openSessionId]);
   const template = data.templates.find((t) => t.id === templateId);
   if (data.draft)
     return (
@@ -166,7 +176,12 @@ export function WorkoutPanel({ data, update }: { data: FitnessData; update: Fitn
               setMessage("當天已有訓練紀錄，無法同時標記教練課。");
               return;
             }
-            if (await update((d) => ({ ...d, coachSessions: [...new Set([...d.coachSessions, restDate])] })))
+            if (
+              await update((d) => ({
+                ...d,
+                coachSessions: [...new Set([...d.coachSessions, restDate])],
+              }))
+            )
               setMessage("已標記教練課。");
           }}
         >
@@ -179,93 +194,152 @@ export function WorkoutPanel({ data, update }: { data: FitnessData; update: Fitn
         )}
       </section>
       <section className="space-y-3">
-        <h2 className="font-disp text-xl font-bold">訓練歷史</h2>
-        {!data.sessions.length && !data.restDays.length && !data.coachSessions.length && (
-          <Empty>尚無訓練紀錄。完成第一堂訓練後，就能在這裡回顧。</Empty>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-disp text-xl font-bold">訓練歷史</h2>
+          <div className="flex rounded-xl bg-ink/5 p-1" role="group" aria-label="歷史紀錄檢視模式">
+            <button
+              type="button"
+              className={`${secondary} ${historyView === "calendar" ? "bg-ink text-paper" : ""}`}
+              aria-pressed={historyView === "calendar"}
+              onClick={() => setHistoryView("calendar")}
+            >
+              月曆
+            </button>
+            <button
+              type="button"
+              className={`${secondary} ${historyView === "list" ? "bg-ink text-paper" : ""}`}
+              aria-pressed={historyView === "list"}
+              onClick={() => setHistoryView("list")}
+            >
+              列表
+            </button>
+          </div>
+        </div>
+        {historyView === "calendar" && (
+          <WorkoutHistoryCalendar
+            sessions={data.sessions}
+            templates={data.templates}
+            onOpen={(id) => {
+              setOpenSessionId(id);
+              setHistoryView("list");
+            }}
+          />
         )}
-        {[
-          ...data.sessions.map((session) => ({ date: session.date, id: session.id, session, kind: "session" as const })),
-          ...data.restDays.map((date) => ({ date, id: `rest-${date}`, session: null, kind: "rest" as const })),
-          ...data.coachSessions.map((date) => ({ date, id: `coach-${date}`, session: null, kind: "coach" as const })),
-        ]
-          .sort(
-            (a, b) =>
-              b.date.localeCompare(a.date) ||
-              (b.session?.startedAt ?? 0) - (a.session?.startedAt ?? 0),
-          )
-          .map((item) =>
-            item.session ? (
-              <article key={item.id} className={card}>
-                <details>
-                  <summary className="min-h-12 cursor-pointer">
-                    <span className="text-xs text-muted">{item.date}</span>
-                    <span className="ml-3 font-bold">{item.session.name}</span>
-                  </summary>
-                  <div className="space-y-3 pt-2">
-                    <p className="text-xs text-muted">
-                      {Math.max(
-                        1,
-                        Math.round(
-                          ((item.session.finishedAt ?? item.session.startedAt) -
-                            item.session.startedAt) /
-                            60000,
-                        ),
-                      )}{" "}
-                      分鐘 ·{" "}
-                      {item.session.exercises
-                        .reduce((sum, e) => sum + volume(e), 0)
-                        .toLocaleString()}{" "}
-                      kg 訓練量
-                    </p>
-                    {item.session.exercises.map((e) => (
-                      <div key={e.exerciseId}>
-                        <h3 className="text-sm font-bold">{e.name}</h3>
-                        <ul className="mt-1 space-y-1 text-sm text-muted">
-                          {e.sets.map((s, i) => (
-                            <li key={s.id}>
-                              第 {i + 1} 組：{s.weight ?? "—"} kg × {s.reps ?? "—"} 次 ·{" "}
-                              {s.completed ? "完成" : "未完成"}
-                            </li>
-                          ))}
-                        </ul>
+        {historyView === "list" && (
+          <>
+            {!data.sessions.length && !data.restDays.length && !data.coachSessions.length && (
+              <Empty>尚無訓練紀錄。完成第一堂訓練後，就能在這裡回顧。</Empty>
+            )}
+            {[
+              ...data.sessions.map((session) => ({
+                date: session.date,
+                id: session.id,
+                session,
+                kind: "session" as const,
+              })),
+              ...data.restDays.map((date) => ({
+                date,
+                id: `rest-${date}`,
+                session: null,
+                kind: "rest" as const,
+              })),
+              ...data.coachSessions.map((date) => ({
+                date,
+                id: `coach-${date}`,
+                session: null,
+                kind: "coach" as const,
+              })),
+            ]
+              .sort(
+                (a, b) =>
+                  b.date.localeCompare(a.date) ||
+                  (b.session?.startedAt ?? 0) - (a.session?.startedAt ?? 0),
+              )
+              .map((item) =>
+                item.session ? (
+                  <article key={item.id} id={`history-session-${item.id}`} className={card}>
+                    <details open={openSessionId === item.id ? true : undefined}>
+                      <summary className="min-h-12 cursor-pointer">
+                        <span className="text-xs text-muted">{item.date}</span>
+                        <span className="ml-3 font-bold">{item.session.name}</span>
+                      </summary>
+                      <div className="space-y-3 pt-2">
+                        <p className="text-xs text-muted">
+                          {Math.max(
+                            1,
+                            Math.round(
+                              ((item.session.finishedAt ?? item.session.startedAt) -
+                                item.session.startedAt) /
+                                60000,
+                            ),
+                          )}{" "}
+                          分鐘 ·{" "}
+                          {item.session.exercises
+                            .reduce((sum, e) => sum + volume(e), 0)
+                            .toLocaleString()}{" "}
+                          kg 訓練量
+                        </p>
+                        {item.session.exercises.map((e) => (
+                          <div key={e.exerciseId}>
+                            <h3 className="text-sm font-bold">{e.name}</h3>
+                            <ul className="mt-1 space-y-1 text-sm text-muted">
+                              {e.sets.map((s, i) => (
+                                <li key={s.id}>
+                                  第 {i + 1} 組：{s.weight ?? "—"} kg × {s.reps ?? "—"} 次 ·{" "}
+                                  {s.completed ? "完成" : "未完成"}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                        <button
+                          className={secondary}
+                          onClick={() => {
+                            setEditing(structuredClone(item.session!));
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                        >
+                          編輯這次訓練
+                        </button>
                       </div>
-                    ))}
-                    <button
-                      className={secondary}
-                      onClick={() => {
-                        setEditing(structuredClone(item.session!));
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
+                    </details>
+                  </article>
+                ) : (
+                  <article
+                    key={item.id}
+                    className={`${card} flex items-center justify-between gap-2`}
+                  >
+                    <p>
+                      <span className="text-xs text-muted">{item.date}</span>
+                      <span className="ml-3 font-bold">
+                        {item.kind === "coach" ? "教練課" : "Rest"}
+                      </span>
+                    </p>
+                    <Confirm
+                      title="取消標記？"
+                      description={`取消 ${item.date} 的活動標記。`}
+                      onConfirm={async () =>
+                        await update((d) => ({
+                          ...d,
+                          restDays:
+                            item.kind === "rest"
+                              ? d.restDays.filter((day) => day !== item.date)
+                              : d.restDays,
+                          coachSessions:
+                            item.kind === "coach"
+                              ? d.coachSessions.filter((day) => day !== item.date)
+                              : d.coachSessions,
+                        }))
+                      }
                     >
-                      編輯這次訓練
-                    </button>
-                  </div>
-                </details>
-              </article>
-            ) : (
-              <article key={item.id} className={`${card} flex items-center justify-between gap-2`}>
-                <p>
-                  <span className="text-xs text-muted">{item.date}</span>
-                  <span className="ml-3 font-bold">{item.kind === "coach" ? "教練課" : "Rest"}</span>
-                </p>
-                <Confirm
-                  title="取消標記？"
-                  description={`取消 ${item.date} 的活動標記。`}
-                  onConfirm={async () =>
-                    await update((d) => ({
-                      ...d,
-                      restDays: item.kind === "rest" ? d.restDays.filter((day) => day !== item.date) : d.restDays,
-                      coachSessions: item.kind === "coach" ? d.coachSessions.filter((day) => day !== item.date) : d.coachSessions,
-                    }))
-                  }
-                >
-                  <button className={secondary}>取消標記</button>
-                </Confirm>
-              </article>
-            ),
-          )}
+                      <button className={secondary}>取消標記</button>
+                    </Confirm>
+                  </article>
+                ),
+              )}
+          </>
+        )}
       </section>
     </div>
   );
 }
-
