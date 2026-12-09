@@ -37,4 +37,3 @@ export function groupColor(templateId: string, templateIds: string[]): number {
   for (const character of templateId) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
   return hash % 6;
 }
-

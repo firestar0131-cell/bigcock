@@ -54,17 +54,39 @@ export function WorkoutHistoryCalendar({
             {month.getFullYear()} 年 {month.getMonth() + 1} 月
           </h3>
           <div className="flex gap-1">
-            <button type="button" className={secondary} aria-label="上一個月" onClick={() => changeMonth(-1)}>‹</button>
-            <button type="button" className={secondary} onClick={() => {
-              const now = new Date();
-              setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
-              setSelected(localDate(now));
-            }}>今天</button>
-            <button type="button" className={secondary} aria-label="下一個月" onClick={() => changeMonth(1)}>›</button>
+            <button
+              type="button"
+              className={secondary}
+              aria-label="上一個月"
+              onClick={() => changeMonth(-1)}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => {
+                const now = new Date();
+                setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+                setSelected(localDate(now));
+              }}
+            >
+              今天
+            </button>
+            <button
+              type="button"
+              className={secondary}
+              aria-label="下一個月"
+              onClick={() => changeMonth(1)}
+            >
+              ›
+            </button>
           </div>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted" aria-hidden="true">
-          {weekdays.map((day) => <span key={day}>{day}</span>)}
+          {weekdays.map((day) => (
+            <span key={day}>{day}</span>
+          ))}
         </div>
         <div className="grid grid-cols-7 gap-1">
           {monthDays(month.getFullYear(), month.getMonth()).map((date, index) => {
@@ -81,12 +103,24 @@ export function WorkoutHistoryCalendar({
                 onClick={() => setSelected(date)}
                 className={`min-h-20 min-w-0 rounded-lg border p-1 text-left text-xs focus-visible:outline-2 focus-visible:outline-ink ${selected === date ? "border-ink bg-ink/5" : "border-ink/10"} ${date === today ? "ring-2 ring-halo" : ""}`}
               >
-                <span className={`inline-flex size-6 items-center justify-center rounded-full ${date === today ? "bg-ink text-paper" : ""}`}>{Number(date.slice(-2))}</span>
+                <span
+                  className={`inline-flex size-6 items-center justify-center rounded-full ${date === today ? "bg-ink text-paper" : ""}`}
+                >
+                  {Number(date.slice(-2))}
+                </span>
                 <span className="mt-1 block space-y-0.5">
                   {visible.map((session) => (
-                    <span key={session.id} className={`block truncate rounded px-1 py-0.5 font-semibold ${colors[groupColor(session.templateId, templateIds)]!}`} title={session.name}>{session.name}</span>
+                    <span
+                      key={session.id}
+                      className={`block truncate rounded px-1 py-0.5 font-semibold ${colors[groupColor(session.templateId, templateIds)]!}`}
+                      title={session.name}
+                    >
+                      {session.name}
+                    </span>
                   ))}
-                  {daySessions.length > 2 && <span className="block text-center font-bold">+{daySessions.length - 2}</span>}
+                  {daySessions.length > 2 && (
+                    <span className="block text-center font-bold">+{daySessions.length - 2}</span>
+                  )}
                 </span>
               </button>
             );
@@ -96,17 +130,24 @@ export function WorkoutHistoryCalendar({
       {selected && (
         <section className="space-y-3" aria-live="polite">
           <h3 className="font-bold">{selected} 訓練紀錄</h3>
-          {selectedSessions.length === 0 && <p className="text-sm text-muted">這天沒有完成的訓練。</p>}
+          {selectedSessions.length === 0 && (
+            <p className="text-sm text-muted">這天沒有完成的訓練。</p>
+          )}
           {selectedSessions.map((session) => {
             const counts = completedCounts(session);
             const started = new Date(session.startedAt);
             const finishedAt = session.finishedAt === null ? null : new Date(session.finishedAt);
             return (
               <article key={session.id} className={`${card} space-y-3`}>
-                <h4 className={`inline-block rounded px-2 py-1 font-bold ${colors[groupColor(session.templateId, templateIds)]!}`}>{session.name}</h4>
+                <h4
+                  className={`inline-block rounded px-2 py-1 font-bold ${colors[groupColor(session.templateId, templateIds)]!}`}
+                >
+                  {session.name}
+                </h4>
                 <p className="text-sm text-muted">
                   {started.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  {finishedAt && `–${finishedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${Math.max(1, Math.round((session.finishedAt! - session.startedAt) / 60000))} 分鐘`}
+                  {finishedAt &&
+                    `–${finishedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${Math.max(1, Math.round((session.finishedAt! - session.startedAt) / 60000))} 分鐘`}
                   {` · ${counts.exercises} 個完成動作 · ${counts.sets} 組完成`}
                 </p>
                 {session.exercises.map((exercise) => (
@@ -114,12 +155,17 @@ export function WorkoutHistoryCalendar({
                     <p className="font-semibold">{exercise.name}</p>
                     <ul className="text-muted">
                       {exercise.sets.map((set, index) => (
-                        <li key={set.id}>第 {index + 1} 組：{set.weight ?? "—"} kg × {set.reps ?? "—"} 次 · {set.completed ? "完成" : "未完成"}</li>
+                        <li key={set.id}>
+                          第 {index + 1} 組：{set.weight ?? "—"} kg × {set.reps ?? "—"} 次 ·{" "}
+                          {set.completed ? "完成" : "未完成"}
+                        </li>
                       ))}
                     </ul>
                   </div>
                 ))}
-                <button type="button" className={secondary} onClick={() => onOpen(session.id)}>查看完整訓練紀錄</button>
+                <button type="button" className={secondary} onClick={() => onOpen(session.id)}>
+                  查看完整訓練紀錄
+                </button>
               </article>
             );
           })}
@@ -128,4 +174,3 @@ export function WorkoutHistoryCalendar({
     </div>
   );
 }
-
