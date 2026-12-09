@@ -16,6 +16,7 @@ import {
   validDate,
   weeklyTrend,
   type FitnessData,
+  type BodyMetric,
   type WeightEntry,
 } from "@/lib/fitness/model";
 import { BodyCompositionDashboard } from "./BodyCompositionDashboard";
@@ -186,7 +187,7 @@ export function WeightPanel({ data, update }: Props) {
     setMessage("");
     const timestamp = new Date(measuredAt);
     const date = localDate(timestamp);
-    const weight = values.weight ?? "";
+    const weight = values["weight"] ?? "";
     const value = Number(weight);
     if (
       !validDate(date) ||
@@ -201,10 +202,11 @@ export function WeightPanel({ data, update }: Props) {
       return;
     }
     const previous = data.weights.find((entry) => entry.id === editing);
-    const extras: Partial<WeightEntry> = {};
-    for (const { key } of METRICS.slice(1)) {
+    const extras: Partial<Record<Exclude<BodyMetric, "weight">, number | null>> = {};
+    for (const metric of METRICS.slice(1)) {
+      const key = metric.key as Exclude<BodyMetric, "weight">;
       if (mode === "quick" && previous) {
-        extras[key] = previous[key];
+        if (previous[key] !== undefined) extras[key] = previous[key] ?? null;
         continue;
       }
       const raw = values[key]?.trim();
@@ -266,7 +268,7 @@ export function WeightPanel({ data, update }: Props) {
             step="any"
             required
             placeholder="56.2"
-            value={values.weight ?? ""}
+            value={values["weight"] ?? ""}
             onChange={(e) => setValues((current) => ({ ...current, weight: e.target.value }))}
           />
         </label>

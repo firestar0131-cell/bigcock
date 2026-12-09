@@ -9,21 +9,21 @@ export type WeightEntry = {
   date: string;
   weight: number;
   note: string;
-  measuredAt?: string;
-  skeletalMuscleMass?: number | null;
-  skeletalMusclePercentage?: number | null;
-  bodyFatPercentage?: number | null;
-  fatMass?: number | null;
-  leftArmMuscle?: number | null;
-  rightArmMuscle?: number | null;
-  leftLegMuscle?: number | null;
-  rightLegMuscle?: number | null;
-  trunkMuscle?: number | null;
-  source?: MeasurementSource;
+  measuredAt?: string | undefined;
+  skeletalMuscleMass?: number | null | undefined;
+  skeletalMusclePercentage?: number | null | undefined;
+  bodyFatPercentage?: number | null | undefined;
+  fatMass?: number | null | undefined;
+  leftArmMuscle?: number | null | undefined;
+  rightArmMuscle?: number | null | undefined;
+  leftLegMuscle?: number | null | undefined;
+  rightLegMuscle?: number | null | undefined;
+  trunkMuscle?: number | null | undefined;
+  source?: MeasurementSource | undefined;
   provenance?: Partial<Record<BodyMetric | "skeletalMusclePercentage", {
     source: MeasurementSource;
     calculated: boolean;
-  }>>;
+  }>> | undefined;
 };
 export type LibraryExercise = {
   id: string;
