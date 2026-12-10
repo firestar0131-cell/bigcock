@@ -22,6 +22,7 @@ const bodyMeasurement = z.object({
   weight: positive.max(500),
   note: z.string(),
   measuredAt: z.string().datetime({ offset: true }).optional(),
+  measurementOffsetMinutes: z.number().int().min(-840).max(840).optional(),
   skeletalMuscleMass: optionalMeasurement,
   skeletalMusclePercentage: z.number().finite().positive().max(100).nullable().optional(),
   bodyFatPercentage: z.number().finite().min(0).max(100).nullable().optional(),

@@ -72,7 +72,7 @@ export function sevenDayWeightAverage(entries: WeightEntry[], now = new Date()) 
     const time = measurementTime(entry);
     const weight = validMetric(entry, "weight");
     if (weight === null || !Number.isFinite(time) || time > now.getTime()) continue;
-    const date = localDate(new Date(time));
+    const date = entry.date;
     const prior = daily.get(date);
     daily.set(date, {
       sum: (prior?.sum ?? 0) + weight,
