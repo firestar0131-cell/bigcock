@@ -44,6 +44,10 @@ const decisionOptions: Record<string, { value: ConflictDecision; label: string }
     { value: "keep_both", label: "不是同次測量，兩筆都保留" },
     { value: "skip", label: "略過 Excel 這筆" },
   ],
+  minute_precision: [
+    { value: "keep_both", label: "不是同次測量，兩筆都保留" },
+    { value: "skip", label: "略過 Excel 這筆" },
+  ],
   within_file: [
     { value: "keep_both", label: "保留這筆測量" },
     { value: "skip", label: "略過這筆測量" },
@@ -192,7 +196,6 @@ export function FitdaysImport({
           className={`${input} mt-1`}
           type="text"
           inputMode="text"
-          pattern="[+-][0-9]{2}:[0-5][0-9]"
           value={offset}
           onChange={(event) => {
             setOffset(event.target.value);
@@ -277,11 +280,13 @@ export function FitdaysImport({
                 <div key={item.key} className="rounded-xl border border-destructive/40 p-3 text-sm">
                   <p className="font-bold">
                     第 {item.rowNumbers.join("、")} 列：
-                    {item.conflictKind === "manual_date"
-                      ? "可能與舊手動紀錄相同（舊紀錄沒有時間）"
-                      : item.conflictKind === "within_file"
-                        ? "檔案內同時間不同數值"
-                        : "同時間數值衝突"}
+                    {item.conflictKind === "minute_precision"
+                      ? "可能與圖片報告相同（圖片時間精確至秒）"
+                      : item.conflictKind === "manual_date"
+                        ? "可能與舊手動紀錄相同（舊紀錄沒有時間）"
+                        : item.conflictKind === "within_file"
+                          ? "檔案內同時間不同數值"
+                          : "同時間數值衝突"}
                   </p>
                   <p className="text-xs">Excel：{showCore(item.entry)}</p>
                   {comparison && (
@@ -309,6 +314,16 @@ export function FitdaysImport({
                       }
                     >
                       <option value="">請選擇</option>
+                      {item.conflictKind === "minute_precision" &&
+                        item.matchCandidateIds?.map((id) => {
+                          const candidate = entries.find((entry) => entry.id === id);
+                          return candidate ? (
+                            <option key={id} value={`merge:${id}`}>
+                              確認合併至 {measurementLabel(candidate)} ·{" "}
+                              {candidate.weight.toFixed(2)} kg
+                            </option>
+                          ) : null;
+                        })}
                       {(decisionOptions[item.conflictKind!] ?? []).map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}

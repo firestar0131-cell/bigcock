@@ -21,6 +21,7 @@ import {
 } from "@/lib/fitness/model";
 import { BodyCompositionDashboard } from "./BodyCompositionDashboard";
 import { FitdaysImport } from "./FitdaysImport";
+import { FitdaysImageImport } from "./FitdaysImageImport";
 import { METRICS, measurementInputValue, measurementLabel } from "@/lib/fitness/body-composition";
 import { parseFitdaysTime } from "@/lib/fitness/fitdays";
 import { card, input, primary, secondary, Confirm, Empty } from "./shared";
@@ -269,6 +270,7 @@ export function WeightPanel({ data, update }: Props) {
     <div className="space-y-4">
       <BodyCompositionDashboard entries={data.weights} />
       <FitdaysImport entries={data.weights} update={update} />
+      <FitdaysImageImport entries={data.weights} update={update} />
       <form onSubmit={save} className={`${card} space-y-3`}>
         <h2 className="font-bold">{editing ? "編輯體組成紀錄" : "新增量測紀錄"}</h2>
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="輸入模式">
@@ -393,7 +395,10 @@ export function WeightPanel({ data, update }: Props) {
                       setMeasuredAt(measurementInputValue(entry));
                       setValues(
                         Object.fromEntries(
-                          METRICS.map(({ key }) => [key, entry[key] == null ? "" : String(entry[key])]),
+                          METRICS.map(({ key }) => [
+                            key,
+                            entry[key] == null ? "" : String(entry[key]),
+                          ]),
                         ),
                       );
                       setMode("full");
@@ -435,4 +440,3 @@ export function WeightPanel({ data, update }: Props) {
     </div>
   );
 }
-

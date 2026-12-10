@@ -2,8 +2,8 @@ import type { WeightEntry } from "./model.ts";
 import type { FitdaysParse, FitdaysRow } from "./fitdays.ts";
 
 export type ConflictDecision =
-  "keep_existing" | "use_excel" | "merge_manual" | "keep_both" | "skip";
-export type ConflictKind = "same_time" | "manual_date" | "within_file";
+  "keep_existing" | "use_excel" | "merge_manual" | "keep_both" | "skip" | `merge:${string}`;
+export type ConflictKind = "same_time" | "manual_date" | "minute_precision" | "within_file";
 export type ImportPlanItem = {
   key: string;
   rowNumbers: number[];
@@ -12,6 +12,7 @@ export type ImportPlanItem = {
   conflictKind?: ConflictKind;
   conflictFields?: string[];
   targetId?: string;
+  matchCandidateIds?: string[];
 };
 export type ImportPlan = {
   totalRows: number;
@@ -43,7 +44,16 @@ function compare(a: WeightEntry, b: WeightEntry) {
     const after = b[field];
     if (after === null || after === undefined) continue;
     if (before === null || before === undefined) additions.push(field);
-    else if (!sameNumber(before, after)) conflicts.push(field);
+    else if (
+      !(
+        field === "skeletalMuscleMass" &&
+        Math.abs(before - after) <= 0.06 &&
+        (a.provenance?.skeletalMuscleMass?.calculated ||
+          b.provenance?.skeletalMuscleMass?.calculated)
+      ) &&
+      !sameNumber(before, after)
+    )
+      conflicts.push(field);
   }
   return { conflicts, additions };
 }
@@ -58,6 +68,13 @@ function merge(
   for (const field of importFields) {
     const value = incoming[field];
     if (value === null || value === undefined) continue;
+    if (
+      field === "skeletalMuscleMass" &&
+      incoming.provenance?.skeletalMuscleMass?.calculated &&
+      next[field] != null &&
+      !next.provenance?.skeletalMuscleMass?.calculated
+    )
+      continue;
     if (
       next[field] === null ||
       next[field] === undefined ||
@@ -83,6 +100,22 @@ function findExisting(incoming: WeightEntry, working: WeightEntry[]) {
       kind: "same_time" as const,
       entry: exactTime[0]!,
       comparison: compare(exactTime[0]!, incoming),
+    };
+  const minuteMatches = working.filter(
+    (entry) =>
+      (entry.source === "fitdays_image" ||
+        Object.values(entry.provenance ?? {}).some((value) => value?.source === "fitdays_image")) &&
+      entry.measuredAt &&
+      incoming.measuredAt &&
+      Math.abs(Date.parse(entry.measuredAt) - Date.parse(incoming.measuredAt)) < 60_000 &&
+      Math.abs(entry.weight - incoming.weight) <= 0.03,
+  );
+  if (minuteMatches.length)
+    return {
+      kind: "minute_precision" as const,
+      entry: minuteMatches[0]!,
+      comparison: compare(minuteMatches[0]!, incoming),
+      candidates: minuteMatches,
     };
   const manual = working.find(
     (entry) =>
@@ -147,7 +180,9 @@ export function planFitdaysImport(
     const incoming = candidate.entry;
     const found = findExisting(incoming, working);
     const conflictKind: ConflictKind | null =
-      found?.kind === "same_time" || found?.kind === "manual_date"
+      found?.kind === "same_time" ||
+      found?.kind === "manual_date" ||
+      found?.kind === "minute_precision"
         ? found.kind
         : candidate.withinFileConflict && found?.kind !== "compatible"
           ? "within_file"
@@ -163,14 +198,18 @@ export function planFitdaysImport(
       item.conflictKind = conflictKind;
       item.conflictFields = found?.comparison.conflicts ?? [];
       if (found) item.targetId = found.entry.id;
+      if (found?.kind === "minute_precision")
+        item.matchCandidateIds = found.candidates.map((entry) => entry.id);
       conflictCount++;
       const decision = decisions[item.key];
       const allowed =
         conflictKind === "within_file"
           ? ["keep_both", "skip"]
-          : conflictKind === "manual_date"
-            ? ["merge_manual", "keep_both", "skip"]
-            : ["keep_existing", "use_excel", "keep_both", "skip"];
+          : conflictKind === "minute_precision"
+            ? [...(item.matchCandidateIds ?? []).map((id) => `merge:${id}`), "keep_both", "skip"]
+            : conflictKind === "manual_date"
+              ? ["merge_manual", "keep_both", "skip"]
+              : ["keep_existing", "use_excel", "keep_both", "skip"];
       if (!decision || !allowed.includes(decision)) unresolvedCount++;
       else if (decision === "skip") item.action = "skip";
       else if (decision === "keep_both") {
@@ -179,20 +218,27 @@ export function planFitdaysImport(
         newCount++;
       } else if (
         found &&
-        (decision === "keep_existing" || decision === "use_excel" || decision === "merge_manual")
+        (decision === "keep_existing" ||
+          decision === "use_excel" ||
+          decision === "merge_manual" ||
+          decision.startsWith("merge:"))
       ) {
+        const target = decision.startsWith("merge:")
+          ? working.find((entry) => entry.id === decision.slice(6))!
+          : found.entry;
         const merged = merge(
-          found.entry,
+          target,
           incoming,
           decision === "use_excel",
-          decision === "merge_manual",
+          decision === "merge_manual" && conflictKind === "manual_date",
         );
         working.splice(
-          working.findIndex((entry) => entry.id === found.entry.id),
+          working.findIndex((entry) => entry.id === target.id),
           1,
           merged,
         );
         item.action = "update";
+        item.targetId = target.id;
         updateCount++;
       }
     } else if (found?.kind === "compatible") {
