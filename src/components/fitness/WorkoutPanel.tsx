@@ -14,7 +14,15 @@ import { WorkoutHistoryCalendar } from "./WorkoutHistoryCalendar";
 import { addExistingExercises, removeTemporaryExercise } from "@/lib/fitness/session-exercises";
 import { BackButton, card, input, primary, secondary, Confirm, Empty } from "./shared";
 
-export function WorkoutPanel({ data, update }: { data: FitnessData; update: FitnessUpdate }) {
+export function WorkoutPanel({
+  data,
+  update,
+  onOpenMeasurement,
+}: {
+  data: FitnessData;
+  update: FitnessUpdate;
+  onOpenMeasurement: (id: string) => void;
+}) {
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [editing, setEditing] = useState<WorkoutSession | null>(null);
   const [restDate, setRestDate] = useState(localDate);
@@ -243,6 +251,8 @@ export function WorkoutPanel({ data, update }: { data: FitnessData; update: Fitn
           <WorkoutHistoryCalendar
             sessions={data.sessions}
             templates={data.templates}
+            measurements={data.weights}
+            onOpenMeasurement={onOpenMeasurement}
             onOpen={(id) => {
               setOpenSessionId(id);
               setHistoryView("list");

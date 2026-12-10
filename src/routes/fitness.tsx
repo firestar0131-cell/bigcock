@@ -38,6 +38,7 @@ function FitnessPage() {
 function FitnessContent({ user }: { user: User }) {
   const { data, ready, error, update, pending, reload } = useFitness(user.id);
   const [tab, setTab] = useState<Tab>("overview");
+  const [selectedMeasurementId, setSelectedMeasurementId] = useState<string | null>(null);
   const photos = useProgressPhotos(user.id);
   return (
     <AppShell wide>
@@ -67,7 +68,10 @@ function FitnessContent({ user }: { user: User }) {
             aria-controls={`panel-${t.id}`}
             tabIndex={tab === t.id ? 0 : -1}
             className={`min-h-12 rounded-xl text-sm font-bold ${tab === t.id ? "bg-ink text-paper shadow-sm" : "text-muted"}`}
-            onClick={() => setTab(t.id)}
+            onClick={() => {
+              setSelectedMeasurementId(null);
+              setTab(t.id);
+            }}
             onKeyDown={(e) => {
               const next =
                 e.key === "ArrowRight"
@@ -82,6 +86,7 @@ function FitnessContent({ user }: { user: User }) {
               if (next !== null) {
                 e.preventDefault();
                 const target = tabs[next]!;
+                setSelectedMeasurementId(null);
                 setTab(target.id);
                 document.getElementById(`tab-${target.id}`)?.focus();
               }
@@ -143,8 +148,19 @@ function FitnessContent({ user }: { user: User }) {
                 <Overview data={data} update={update} go={setTab} />
               </>
             )}
-            {tab === "weight" && <WeightPanel data={data} update={update} />}
-            {tab === "workout" && <WorkoutPanel data={data} update={update} />}
+            {tab === "weight" && (
+              <WeightPanel data={data} update={update} targetEntryId={selectedMeasurementId} />
+            )}
+            {tab === "workout" && (
+              <WorkoutPanel
+                data={data}
+                update={update}
+                onOpenMeasurement={(id) => {
+                  setSelectedMeasurementId(id);
+                  setTab("weight");
+                }}
+              />
+            )}
             {tab === "progress" && (
               <div className="space-y-5">
                 <button className={`${secondary} w-full`} onClick={() => setTab("weight")}>
@@ -296,4 +312,3 @@ function Overview({
     </div>
   );
 }
-

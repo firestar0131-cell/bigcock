@@ -1,5 +1,5 @@
 import type { FitnessUpdate } from "@/lib/fitness/sync";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { subMonths } from "date-fns";
 import {
   CartesianGrid,
@@ -26,7 +26,7 @@ import { METRICS, measurementInputValue, measurementLabel } from "@/lib/fitness/
 import { parseFitdaysTime } from "@/lib/fitness/fitdays";
 import { card, input, primary, secondary, Confirm, Empty } from "./shared";
 
-type Props = { data: FitnessData; update: FitnessUpdate };
+type Props = { data: FitnessData; update: FitnessUpdate; targetEntryId?: string | null };
 export function WeightChart({ entries }: { entries: WeightEntry[] }) {
   const [range, setRange] = useState("4w");
   const today = localDate();
@@ -170,9 +170,11 @@ export function WeightChart({ entries }: { entries: WeightEntry[] }) {
   );
 }
 
-export function WeightPanel({ data, update }: Props) {
+export function WeightPanel({ data, update, targetEntryId }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
-  const [selectedRecordId, setSelectedRecordId] = useState("");
+  const [selectedRecordId, setSelectedRecordId] = useState(targetEntryId ?? "");
+  const [entryMode, setEntryMode] = useState<"quick" | "full" | "excel" | "image" | null>(null);
+  const [openedImports, setOpenedImports] = useState({ excel: false, image: false });
   const [mode, setMode] = useState<"quick" | "full">("quick");
   const [measuredAt, setMeasuredAt] = useState(() =>
     new Date().toLocaleString("sv-SE").replace(" ", "T").slice(0, 16),
@@ -181,6 +183,15 @@ export function WeightPanel({ data, update }: Props) {
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!targetEntryId) return;
+    setSelectedRecordId(targetEntryId);
+    const manager = document.getElementById("measurement-manager") as HTMLDetailsElement | null;
+    if (manager) {
+      manager.open = true;
+      manager.scrollIntoView({ block: "start" });
+    }
+  }, [targetEntryId]);
   function reset() {
     setEditing(null);
     setSelectedRecordId("");
@@ -243,6 +254,13 @@ export function WeightPanel({ data, update }: Props) {
         provenance[key] = { source: "manual", calculated: false };
       if (next == null) delete provenance[key];
     }
+    const changedValue =
+      !previous ||
+      METRICS.some(({ key }) =>
+        key === "weight"
+          ? value !== previous.weight
+          : (extras[key] ?? null) !== (previous[key] ?? null),
+      );
     const entry: WeightEntry = {
       id: editing ?? crypto.randomUUID(),
       date,
@@ -250,7 +268,7 @@ export function WeightPanel({ data, update }: Props) {
       note: note.trim(),
       measuredAt: timestamp.toISOString(),
       measurementOffsetMinutes: previous?.measurementOffsetMinutes,
-      source: "manual",
+      source: changedValue ? "manual" : (previous?.source ?? "manual"),
       provenance,
       ...extras,
     };
@@ -269,99 +287,125 @@ export function WeightPanel({ data, update }: Props) {
   return (
     <div className="space-y-4">
       <BodyCompositionDashboard entries={data.weights} />
-      <FitdaysImport entries={data.weights} update={update} />
-      <FitdaysImageImport entries={data.weights} update={update} />
-      <form onSubmit={save} className={`${card} space-y-3`}>
-        <h2 className="font-bold">{editing ? "編輯體組成紀錄" : "新增量測紀錄"}</h2>
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label="輸入模式">
-          <button
-            type="button"
-            className={`${secondary} ${mode === "quick" ? "!bg-ink !text-paper" : ""}`}
-            onClick={() => setMode("quick")}
-          >
-            快速記錄體重
-          </button>
-          <button
-            type="button"
-            className={`${secondary} ${mode === "full" ? "!bg-ink !text-paper" : ""}`}
-            onClick={() => setMode("full")}
-          >
-            完整體組成
-          </button>
-        </div>
-        <label className="block text-sm">
-          體重 kg
-          <input
-            aria-label="體重 kg"
-            className={`${input} mt-1 text-2xl font-bold`}
-            type="number"
-            inputMode="decimal"
-            min="0.01"
-            max="500"
-            step="any"
-            required
-            placeholder="56.2"
-            value={values["weight"] ?? ""}
-            onChange={(e) => setValues((current) => ({ ...current, weight: e.target.value }))}
-          />
-        </label>
-        <label className="block text-sm">
-          測量時間
-          <input
-            className={`${input} mt-1`}
-            type="datetime-local"
-            required
-            value={measuredAt}
-            onChange={(e) => setMeasuredAt(e.target.value)}
-          />
-        </label>
-        {mode === "full" && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {METRICS.slice(1).map(({ key, label, unit }) => (
-              <label key={key} className="block text-sm">
-                {label} {unit}
-                <input
-                  className={`${input} mt-1`}
-                  type="number"
-                  inputMode="decimal"
-                  min="0.001"
-                  max={key === "bodyFatPercentage" ? "100" : "500"}
-                  step="any"
-                  placeholder="尚未測量"
-                  value={values[key] ?? ""}
-                  onChange={(e) => setValues((current) => ({ ...current, [key]: e.target.value }))}
-                />
-              </label>
-            ))}
-          </div>
-        )}
-        <label className="block text-sm">
-          備註（選填）
-          <input
-            className={`${input} mt-1`}
-            value={note}
-            maxLength={500}
-            placeholder="例如：起床後量測"
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </label>
-        <div className="flex gap-2">
-          <button className={`${primary} flex-1`} type="submit" disabled={saving}>
-            儲存量測
-          </button>
-          {editing && (
-            <button className={secondary} type="button" onClick={reset}>
-              取消編輯
+      <section className={`${card} space-y-3`} aria-label="新增體組成紀錄">
+        <h2 className="font-disp text-lg font-bold">＋ 新增量測紀錄</h2>
+        <p className="text-xs text-muted">選擇輸入方式；匯入前可預覽並確認，圖片只在此裝置辨識。</p>
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              ["quick", "快速記錄體重"],
+              ["full", "手動新增完整體組成"],
+              ["excel", "匯入 Fitdays Excel"],
+              ["image", "匯入 Fitdays 報告圖片"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`${secondary} min-h-12 text-left ${entryMode === id ? "!bg-ink !text-paper" : ""}`}
+              aria-pressed={entryMode === id}
+              onClick={() => {
+                if (editing) reset();
+                setEntryMode(id);
+                if (id === "quick" || id === "full") setMode(id);
+                if (id === "excel" || id === "image")
+                  setOpenedImports((current) => ({ ...current, [id]: true }));
+              }}
+            >
+              {label}
             </button>
-          )}
+          ))}
         </div>
-        {message && (
-          <p role="status" className="text-sm">
-            {message}
-          </p>
-        )}
-      </form>
-      <details className={`${card} space-y-3`}>
+      </section>
+      {openedImports.excel && (
+        <div hidden={entryMode !== "excel"}>
+          <FitdaysImport entries={data.weights} update={update} />
+        </div>
+      )}
+      {openedImports.image && (
+        <div hidden={entryMode !== "image"}>
+          <FitdaysImageImport entries={data.weights} update={update} />
+        </div>
+      )}
+      {(entryMode === "quick" || entryMode === "full" || editing) && (
+        <form onSubmit={save} className={`${card} space-y-3`}>
+          <h2 className="font-bold">{editing ? "編輯體組成紀錄" : "新增量測紀錄"}</h2>
+          <label className="block text-sm">
+            體重 kg
+            <input
+              aria-label="體重 kg"
+              className={`${input} mt-1 text-2xl font-bold`}
+              type="number"
+              inputMode="decimal"
+              min="0.01"
+              max="500"
+              step="any"
+              required
+              placeholder="56.2"
+              value={values["weight"] ?? ""}
+              onChange={(e) => setValues((current) => ({ ...current, weight: e.target.value }))}
+            />
+          </label>
+          <label className="block text-sm">
+            測量時間
+            <input
+              className={`${input} mt-1`}
+              type="datetime-local"
+              required
+              value={measuredAt}
+              onChange={(e) => setMeasuredAt(e.target.value)}
+            />
+          </label>
+          {mode === "full" && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {METRICS.slice(1).map(({ key, label, unit }) => (
+                <label key={key} className="block text-sm">
+                  {label} {unit}
+                  <input
+                    className={`${input} mt-1`}
+                    type="number"
+                    inputMode="decimal"
+                    min="0.001"
+                    max={key === "bodyFatPercentage" ? "100" : "500"}
+                    step="any"
+                    placeholder="尚未測量"
+                    value={values[key] ?? ""}
+                    onChange={(e) =>
+                      setValues((current) => ({ ...current, [key]: e.target.value }))
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+          <label className="block text-sm">
+            備註（選填）
+            <input
+              className={`${input} mt-1`}
+              value={note}
+              maxLength={500}
+              placeholder="例如：起床後量測"
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          <div className="flex gap-2">
+            <button className={`${primary} flex-1`} type="submit" disabled={saving}>
+              儲存量測
+            </button>
+            {editing && (
+              <button className={secondary} type="button" onClick={reset}>
+                取消編輯
+              </button>
+            )}
+          </div>
+          {message && (
+            <p role="status" className="text-sm">
+              {message}
+            </p>
+          )}
+        </form>
+      )}
+      <details id="measurement-manager" className={`${card} space-y-3 scroll-mt-4`}>
         <summary className="min-h-11 cursor-pointer font-bold">管理既有紀錄</summary>
         {data.weights.length ? (
           <div className="space-y-3 pt-3">
@@ -402,6 +446,7 @@ export function WeightPanel({ data, update }: Props) {
                         ),
                       );
                       setMode("full");
+                      setEntryMode("full");
                       setNote(entry.note);
                       setMessage("");
                       window.scrollTo({ top: 0, behavior: "smooth" });
