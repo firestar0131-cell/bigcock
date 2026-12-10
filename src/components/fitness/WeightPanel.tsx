@@ -348,7 +348,6 @@ export function WeightPanel({ data, update }: Props) {
           </p>
         )}
       </form>
-      <WeightChart entries={data.weights} />
       <section className={`${card} space-y-3`}>
         <h2 className="font-bold">體組成歷史</h2>
         {!data.weights.length && <Empty>不必每天量測，有紀錄就能計算平均。</Empty>}
