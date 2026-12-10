@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/fitness.test.mjs tests/fitness-v1.1.test.mjs tests/fitness-persistence.test.mjs tests/fitness-calendar.test.mjs tests/fitness-session-exercises.test.mjs tests/body-composition.test.mjs tests/body-trends.test.mjs",
+    "test": "node --test tests/fitness.test.mjs tests/fitness-v1.1.test.mjs tests/fitness-persistence.test.mjs tests/fitness-calendar.test.mjs tests/fitness-session-exercises.test.mjs tests/body-composition.test.mjs tests/body-trends.test.mjs tests/fitdays-import.test.mjs",
     "format": "prettier --write .",
     "test:fitness-cloud": "node tests/fitness-cloud.integration.mjs"
   },
@@ -59,6 +59,7 @@
     "input-otp": "^1.4.2",
     "lucide-react": "^0.575.0",
     "react": "^19.2.0",
+    "read-excel-file": "9.3.25",
     "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.0",
     "react-hook-form": "^7.71.2",

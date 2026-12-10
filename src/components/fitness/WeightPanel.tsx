@@ -20,7 +20,9 @@ import {
   type WeightEntry,
 } from "@/lib/fitness/model";
 import { BodyCompositionDashboard } from "./BodyCompositionDashboard";
-import { METRICS, measurementLabel } from "@/lib/fitness/body-composition";
+import { FitdaysImport } from "./FitdaysImport";
+import { METRICS, measurementInputValue, measurementLabel } from "@/lib/fitness/body-composition";
+import { parseFitdaysTime } from "@/lib/fitness/fitdays";
 import { card, input, primary, secondary, Confirm, Empty } from "./shared";
 
 type Props = { data: FitnessData; update: FitnessUpdate };
@@ -187,8 +189,15 @@ export function WeightPanel({ data, update }: Props) {
     event.preventDefault();
     if (saving) return;
     setMessage("");
-    const timestamp = new Date(measuredAt);
-    const date = localDate(timestamp);
+    const previous = data.weights.find((entry) => entry.id === editing);
+    const usesImportedOffset = previous?.measurementOffsetMinutes !== undefined;
+    const importedTime = usesImportedOffset
+      ? parseFitdaysTime(measuredAt, previous.measurementOffsetMinutes!)
+      : null;
+    const timestamp = usesImportedOffset
+      ? new Date(importedTime?.measuredAt ?? NaN)
+      : new Date(measuredAt);
+    const date = usesImportedOffset ? (importedTime?.date ?? "") : localDate(timestamp);
     const weight = values["weight"] ?? "";
     const value = Number(weight);
     if (
@@ -203,7 +212,6 @@ export function WeightPanel({ data, update }: Props) {
       setMessage("請輸入有效測量時間及 0–500 kg 之間的體重（不含 0）。");
       return;
     }
-    const previous = data.weights.find((entry) => entry.id === editing);
     const extras: Partial<Record<Exclude<BodyMetric, "weight">, number | null>> = {};
     for (const metric of METRICS.slice(1)) {
       const key = metric.key as Exclude<BodyMetric, "weight">;
@@ -238,6 +246,7 @@ export function WeightPanel({ data, update }: Props) {
       weight: value,
       note: note.trim(),
       measuredAt: timestamp.toISOString(),
+      measurementOffsetMinutes: previous?.measurementOffsetMinutes,
       source: "manual",
       provenance,
       ...extras,
@@ -257,6 +266,7 @@ export function WeightPanel({ data, update }: Props) {
   return (
     <div className="space-y-4">
       <BodyCompositionDashboard entries={data.weights} />
+      <FitdaysImport entries={data.weights} update={update} />
       <form onSubmit={save} className={`${card} space-y-3`}>
         <h2 className="font-bold">{editing ? "編輯體組成紀錄" : "新增量測紀錄"}</h2>
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="輸入模式">
@@ -297,7 +307,6 @@ export function WeightPanel({ data, update }: Props) {
             className={`${input} mt-1`}
             type="datetime-local"
             required
-            max={new Date().toLocaleString("sv-SE").replace(" ", "T").slice(0, 16)}
             value={measuredAt}
             onChange={(e) => setMeasuredAt(e.target.value)}
           />
@@ -374,14 +383,7 @@ export function WeightPanel({ data, update }: Props) {
                     aria-label={`編輯 ${e.date} 體重`}
                     onClick={() => {
                       setEditing(e.id);
-                      setMeasuredAt(
-                        e.measuredAt
-                          ? new Date(e.measuredAt)
-                              .toLocaleString("sv-SE")
-                              .replace(" ", "T")
-                              .slice(0, 16)
-                          : `${e.date}T12:00`,
-                      );
+                      setMeasuredAt(measurementInputValue(e));
                       setValues(
                         Object.fromEntries(
                           METRICS.map(({ key }) => [key, e[key] == null ? "" : String(e[key])]),

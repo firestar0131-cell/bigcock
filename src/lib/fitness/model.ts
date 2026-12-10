@@ -17,6 +17,7 @@ export type WeightEntry = {
   weight: number;
   note: string;
   measuredAt?: string | undefined;
+  measurementOffsetMinutes?: number | undefined;
   skeletalMuscleMass?: number | null | undefined;
   skeletalMusclePercentage?: number | null | undefined;
   bodyFatPercentage?: number | null | undefined;

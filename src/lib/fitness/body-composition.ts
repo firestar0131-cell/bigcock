@@ -18,6 +18,14 @@ export function measurementTime(entry: WeightEntry): number {
     : new Date(`${entry.date}T12:00:00`).getTime();
 }
 export function measurementLabel(entry: WeightEntry): string {
+  if (entry.measuredAt && entry.measurementOffsetMinutes !== undefined) {
+    const wall = new Date(
+      new Date(entry.measuredAt).getTime() + entry.measurementOffsetMinutes * 60000,
+    );
+    const absolute = Math.abs(entry.measurementOffsetMinutes);
+    const offset = `${entry.measurementOffsetMinutes >= 0 ? "+" : "-"}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
+    return `${wall.toISOString().slice(0, 10)} ${wall.toISOString().slice(11, 16)} UTC${offset}`;
+  }
   return entry.measuredAt
     ? new Intl.DateTimeFormat("zh-TW", {
         year: "numeric",
@@ -28,6 +36,15 @@ export function measurementLabel(entry: WeightEntry): string {
         hour12: false,
       }).format(new Date(entry.measuredAt))
     : entry.date;
+}
+export function measurementInputValue(entry: WeightEntry): string {
+  if (entry.measuredAt && entry.measurementOffsetMinutes !== undefined)
+    return new Date(new Date(entry.measuredAt).getTime() + entry.measurementOffsetMinutes * 60000)
+      .toISOString()
+      .slice(0, 16);
+  return entry.measuredAt
+    ? new Date(entry.measuredAt).toLocaleString("sv-SE").replace(" ", "T").slice(0, 16)
+    : `${entry.date}T12:00`;
 }
 export function latestForMetric(entries: WeightEntry[], metric: BodyMetric) {
   return entries

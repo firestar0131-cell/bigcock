@@ -83,7 +83,7 @@ export function BodyCompositionTrends({
     );
     const points: Point[] = valid.map((entry) => {
       const timestamp = measurementTime(entry);
-      const day = averages.get(localDate(new Date(timestamp)));
+      const day = averages.get(entry.date);
       return {
         id: entry.id,
         timestamp,
