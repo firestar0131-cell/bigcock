@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { createWorker } from "tesseract.js";
 import {
   findImageMatches,
   mergeImageDraft,
@@ -10,6 +12,15 @@ import {
 import { parseFitdaysSheet } from "../src/lib/fitness/fitdays.ts";
 import { planFitdaysImport } from "../src/lib/fitness/fitdays-merge.ts";
 import { recognizeFitdaysReport } from "../src/lib/fitness/fitdays-ocr.ts";
+
+test("bundled OCR language loads without a warm cache", async () => {
+  const worker = await createWorker("eng", 1, {
+    corePath: fileURLToPath(new URL("../public/ocr/", import.meta.url)),
+    langPath: fileURLToPath(new URL("../public/ocr/", import.meta.url)),
+    cacheMethod: "none",
+  });
+  await worker.terminate();
+});
 
 const image = {
   measuredAt: "2025-03-17T00:14:42.000Z",

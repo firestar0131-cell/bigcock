@@ -196,7 +196,6 @@ export function FitdaysImport({
           className={`${input} mt-1`}
           type="text"
           inputMode="text"
-          pattern="[+-][0-9]{2}:[0-5][0-9]"
           value={offset}
           onChange={(event) => {
             setOffset(event.target.value);

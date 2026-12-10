@@ -109,8 +109,8 @@ export function FitdaysImageImport({
       changeItem(item.id, { state: "reading", progress: 0, error: "" });
       try {
         const { recognizeFitdaysReport } = await import("@/lib/fitness/fitdays-ocr");
-        const report = await recognizeFitdaysReport(item.file, minutes, (done, total) =>
-          changeItem(item.id, { progress: Math.round((done / total) * 100) }),
+        const report = await recognizeFitdaysReport(item.file, minutes, (percent) =>
+          changeItem(item.id, { progress: percent }),
         );
         const values = Object.fromEntries(
           IMAGE_FIELDS.map((key) => [
@@ -231,6 +231,9 @@ export function FitdaysImageImport({
           onChange={(event) => event.target.files && addFiles(event.target.files)}
         />
       </label>
+      {!!items.length && (
+        <p className="text-xs text-muted">已選擇 {items.length} 張報告；檔名及辨識狀態列在下方。</p>
+      )}
       {!!items.length && (
         <button
           type="button"

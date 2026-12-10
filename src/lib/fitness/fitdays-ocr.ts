@@ -70,7 +70,7 @@ function crop(bitmap: ImageBitmap, region: Region): HTMLCanvasElement {
 export async function recognizeFitdaysReport(
   file: File,
   offsetMinutes: number,
-  onProgress: (done: number, total: number) => void,
+  onProgress: (percent: number) => void,
 ): Promise<OcrReport> {
   if (
     !/^image\/(png|jpeg)$/.test(file.type) &&
@@ -86,14 +86,49 @@ export async function recognizeFitdaysReport(
   }
   let worker: Awaited<ReturnType<(typeof import("tesseract.js"))["createWorker"]>> | null = null;
   try {
+    onProgress(2);
     const { createWorker, PSM } = await import("tesseract.js");
     const base = new URL("/ocr/", window.location.origin).href;
-    worker = await createWorker("eng", 1, {
-      workerPath: `${base}worker.min.js`,
-      corePath: base,
-      langPath: base.replace(/\/$/, ""),
-      gzip: true,
+    const response = await fetch(`${base}eng.traineddata.gz`, {
+      credentials: "same-origin",
+      signal: AbortSignal.timeout(20_000),
     });
+    if (!response.ok)
+      throw new Error(`OCR 語言檔載入失敗（HTTP ${response.status}）。請重新整理後重試。`);
+    const languageFile = new Uint8Array(await response.arrayBuffer());
+    if (languageFile[0] !== 31 || languageFile[1] !== 139)
+      throw new Error("OCR 語言檔回傳內容不正確；請重新登入預覽站後重試。");
+    onProgress(5);
+    let rejectInitialization: (error: Error) => void = () => {};
+    const initializationError = new Promise<never>((_, reject) => {
+      rejectInitialization = reject;
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("OCR 初始化逾時。請重新整理頁面後再試一次。")),
+        45_000,
+      );
+    });
+    try {
+      worker = await Promise.race([
+        createWorker("eng", 1, {
+          workerPath: `${base}worker.min.js`,
+          workerBlobURL: false,
+          corePath: base,
+          langPath: base.replace(/\/$/, ""),
+          cachePath: "burnlog-fitdays-eng-v2",
+          gzip: true,
+          errorHandler: (cause) =>
+            rejectInitialization(new Error(`OCR 初始化失敗：${String(cause)}`)),
+        }),
+        initializationError,
+        timeout,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+    onProgress(20);
     const fields = {} as Record<RegionKey, OcrField>;
     for (const [index, key] of fieldOrder.entries()) {
       await worker.setParameters({
@@ -112,7 +147,7 @@ export async function recognizeFitdaysReport(
         value,
         preview: canvas.toDataURL("image/png"),
       };
-      onProgress(index + 1, fieldOrder.length);
+      onProgress(20 + Math.round(((index + 1) / fieldOrder.length) * 80));
     }
     const values = Object.fromEntries(
       fieldOrder.filter((key) => key !== "measuredAt").map((key) => [key, fields[key].value]),
