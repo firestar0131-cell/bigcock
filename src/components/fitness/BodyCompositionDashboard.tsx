@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { BodyMetric, WeightEntry } from "@/lib/fitness/model";
+import type { WeightEntry } from "@/lib/fitness/model";
 import {
   formatMetric,
   latestCompleteLimbs,
@@ -8,6 +8,9 @@ import {
   METRICS,
 } from "@/lib/fitness/body-composition";
 import { card, Empty, secondary } from "./shared";
+import { BodyCompositionTrends } from "./BodyCompositionTrends";
+import { BodyCompositionComparison } from "./BodyCompositionComparison";
+import type { TrendKind } from "@/lib/fitness/body-trends";
 
 const primaryMetrics = METRICS.slice(0, 4);
 const formatDifference = (left: number, right: number) => {
@@ -15,13 +18,19 @@ const formatDifference = (left: number, right: number) => {
   return `${difference} kg · ${left === right ? "兩側相同" : left > right ? "左側較高" : "右側較高"}`;
 };
 
-function BodyFigure({ entry }: { entry: WeightEntry }) {
+function BodyFigure({
+  entry,
+  onSelect,
+}: {
+  entry: WeightEntry;
+  onSelect: (kind: TrendKind) => void;
+}) {
   const spots = [
-    { key: "leftArmMuscle", x: 18, y: 53, label: "左手" },
-    { key: "rightArmMuscle", x: 82, y: 53, label: "右手" },
-    { key: "trunkMuscle", x: 50, y: 82, label: "軀幹" },
-    { key: "leftLegMuscle", x: 35, y: 145, label: "左腿" },
-    { key: "rightLegMuscle", x: 65, y: 145, label: "右腿" },
+    { key: "leftArmMuscle", x: 18, y: 53, label: "左手", trend: "arms" },
+    { key: "rightArmMuscle", x: 82, y: 53, label: "右手", trend: "arms" },
+    { key: "trunkMuscle", x: 50, y: 82, label: "軀幹", trend: "trunkMuscle" },
+    { key: "leftLegMuscle", x: 35, y: 145, label: "左腿", trend: "legs" },
+    { key: "rightLegMuscle", x: 65, y: 145, label: "右腿", trend: "legs" },
   ] as const;
   return (
     <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
@@ -45,8 +54,21 @@ function BodyFigure({ entry }: { entry: WeightEntry }) {
           strokeLinecap="round"
           opacity=".12"
         />
-        {spots.map(({ key, x, y, label }) => (
-          <g key={key}>
+        {spots.map(({ key, x, y, label, trend }) => (
+          <g
+            key={key}
+            role="button"
+            tabIndex={0}
+            aria-label={`查看${label}肌肉量趨勢`}
+            className="cursor-pointer"
+            onClick={() => onSelect(trend)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onSelect(trend);
+              }
+            }}
+          >
             <circle cx={x} cy={y} r="12" className="fill-halo" />
             <text
               x={x}
@@ -82,10 +104,16 @@ function BodyFigure({ entry }: { entry: WeightEntry }) {
 }
 
 export function BodyCompositionDashboard({ entries }: { entries: WeightEntry[] }) {
-  const [trend, setTrend] = useState<BodyMetric | null>(null);
+  const [trend, setTrend] = useState<TrendKind>("weight");
   const complete = latestCompleteLimbs(entries);
-  const selected = trend ? latestForMetric(entries, trend) : [];
-  const trendMeta = METRICS.find((metric) => metric.key === trend);
+  function selectTrend(next: TrendKind) {
+    setTrend(next);
+    requestAnimationFrame(() =>
+      document
+        .getElementById("body-composition-trends")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  }
   return (
     <div className="space-y-4">
       <section aria-label="最新體組成數值" className="grid grid-cols-2 gap-2 sm:gap-3">
@@ -110,8 +138,7 @@ export function BodyCompositionDashboard({ entries }: { entries: WeightEntry[] }
               </p>
               <button
                 className={`${secondary} mt-auto text-left`}
-                onClick={() => setTrend(trend === key ? null : key)}
-                aria-expanded={trend === key}
+                onClick={() => selectTrend(key as TrendKind)}
               >
                 查看{label}趨勢
               </button>
@@ -119,33 +146,6 @@ export function BodyCompositionDashboard({ entries }: { entries: WeightEntry[] }
           );
         })}
       </section>
-      {trendMeta && (
-        <section className={`${card} space-y-2`} aria-label={`${trendMeta.label}歷史趨勢`}>
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold">{trendMeta.label}歷史趨勢</h2>
-            <button className={secondary} onClick={() => setTrend(null)}>
-              收起
-            </button>
-          </div>
-          {selected.length ? (
-            <ol className="max-h-56 space-y-2 overflow-y-auto text-sm">
-              {selected.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="flex justify-between gap-2 border-t border-ink/10 pt-2"
-                >
-                  <span>{measurementLabel(entry)}</span>
-                  <strong>
-                    {formatMetric(entry[trendMeta.key], trendMeta.digits, trendMeta.unit)}
-                  </strong>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <Empty>尚未測量</Empty>
-          )}
-        </section>
-      )}
       <section className={`${card} space-y-3`} aria-label="五部位肌肉分布">
         <div>
           <h2 className="font-bold">五部位肌肉分布</h2>
@@ -156,11 +156,13 @@ export function BodyCompositionDashboard({ entries }: { entries: WeightEntry[] }
           </p>
         </div>
         {complete ? (
-          <BodyFigure entry={complete} />
+          <BodyFigure entry={complete} onSelect={selectTrend} />
         ) : (
           <Empty>五部位都輸入後，才會顯示人體分布圖。</Empty>
         )}
       </section>
+      <BodyCompositionTrends entries={entries} kind={trend} onKindChange={setTrend} />
+      <BodyCompositionComparison entries={entries} />
     </div>
   );
 }
