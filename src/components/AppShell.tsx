@@ -18,7 +18,11 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
         <div className="pointer-events-none absolute -left-24 bottom-40 size-60 rounded-full bg-halo3/20 blur-3xl" />
 
         <div
-          className={`relative mx-auto flex min-h-screen w-full ${wide ? "max-w-[760px]" : "max-w-[430px]"} flex-col px-5 pb-8 pt-3.5`}
+          className={`relative mx-auto flex min-h-screen w-full ${wide ? "max-w-[760px]" : "max-w-[430px]"} flex-col px-5`}
+          style={{
+            paddingTop: "max(0.875rem, env(safe-area-inset-top))",
+            paddingBottom: "max(2rem, env(safe-area-inset-bottom))",
+          }}
         >
           <header className="flex items-center justify-between">
             <div className="flex items-center gap-2">
