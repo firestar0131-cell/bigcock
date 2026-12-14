@@ -17,8 +17,8 @@ type Export = { items: Workout[] };
 const testMode = import.meta.env["VITE_DOT_TEST_MODE"] === "true";
 const productionMode = import.meta.env["VITE_DOT_PRODUCTION_MODE"] === "true";
 
-function viewerClient(): SupabaseClient | null {
-  if (typeof window === "undefined" || testMode === productionMode) return null;
+function viewerConfig(): { url: string; key: string } | null {
+  if (testMode === productionMode) return null;
   const url = productionMode
     ? SUPABASE_URL
     : (import.meta.env["VITE_DOT_SUPABASE_URL"] as string | undefined);
@@ -32,7 +32,14 @@ function viewerClient(): SupabaseClient | null {
   } catch {
     return null;
   }
-  return createClient(url, key, {
+  return { url, key };
+}
+
+const config = viewerConfig();
+
+function viewerClient(): SupabaseClient | null {
+  if (!config || typeof window === "undefined") return null;
+  return createClient(config.url, config.key, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
@@ -117,7 +124,7 @@ function DotReadOnly() {
     };
   }, [client, user]);
 
-  if (!client)
+  if (!config)
     return (
       <main className="mx-auto max-w-3xl p-6">
         <h1 className="text-2xl font-bold">唯讀訓練紀錄</h1>
@@ -192,7 +199,7 @@ function DotReadOnly() {
             />
           </label>
           <button
-            disabled={busy}
+            disabled={!client || busy}
             className="rounded-lg bg-ink px-4 py-3 text-paper disabled:opacity-50"
           >
             登入
@@ -204,7 +211,7 @@ function DotReadOnly() {
             <button
               className="text-sm underline"
               onClick={() => {
-                void client.auth.signOut();
+                void client?.auth.signOut();
                 setResult(null);
               }}
             >
