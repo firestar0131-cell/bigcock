@@ -76,6 +76,16 @@ test("dedicated viewer reads only a scoped workout projection and cannot write o
       CREATE POLICY fitness_images_insert ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id='fitness-progress-photos' AND (storage.foldername(name))[1]=auth.uid()::text);
       CREATE POLICY fitness_images_update ON storage.objects FOR UPDATE TO authenticated USING (bucket_id='fitness-progress-photos' AND (storage.foldername(name))[1]=auth.uid()::text) WITH CHECK (bucket_id='fitness-progress-photos' AND (storage.foldername(name))[1]=auth.uid()::text);
       CREATE POLICY fitness_images_delete ON storage.objects FOR DELETE TO authenticated USING (bucket_id='fitness-progress-photos' AND (storage.foldername(name))[1]=auth.uid()::text);
+      CREATE TABLE public.body_logs (user_id uuid NOT NULL);
+      CREATE TABLE public.english_lab_accounts (user_id uuid NOT NULL);
+      CREATE TABLE public.english_lab_v3_events (user_id uuid NOT NULL);
+      ALTER TABLE public.body_logs ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.english_lab_accounts ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE public.english_lab_v3_events ENABLE ROW LEVEL SECURITY;
+      GRANT INSERT ON public.body_logs, public.english_lab_accounts, public.english_lab_v3_events TO authenticated;
+      CREATE POLICY body_log_insert ON public.body_logs FOR INSERT TO authenticated WITH CHECK (user_id=auth.uid());
+      CREATE POLICY english_account_insert ON public.english_lab_accounts FOR INSERT TO authenticated WITH CHECK (user_id=auth.uid());
+      CREATE POLICY english_event_insert ON public.english_lab_v3_events FOR INSERT TO authenticated WITH CHECK (user_id=auth.uid());
     `);
     const migration = (name) =>
       readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), "utf8");
@@ -83,6 +93,7 @@ test("dedicated viewer reads only a scoped workout projection and cannot write o
     await db.exec(migration("20261214044034_dot_browser_viewer.sql"));
     await db.exec(migration("20261214062000_dot_workout_projection.sql"));
     await db.exec(migration("20261214113000_dot_viewer_no_fitness_writes.sql"));
+    await db.exec(migration("20261214150000_dot_viewer_no_other_writes.sql"));
     await query("INSERT INTO auth.users(id) VALUES ($1),($2),($3),($4)", [
       alice,
       bob,
@@ -137,6 +148,9 @@ test("dedicated viewer reads only a scoped workout projection and cannot write o
       "INSERT INTO storage.objects(bucket_id,name) VALUES ('fitness-progress-photos',$1)",
       [viewer + "/test.jpg"],
     );
+    for (const table of ["body_logs", "english_lab_accounts", "english_lab_v3_events"]) {
+      await denied(`INSERT INTO public.${table}(user_id) VALUES ($1)`, [viewer]);
+    }
     assert.equal(
       (await rows("SELECT count(*)::integer AS n FROM public.dot_workout_grants"))[0].n,
       1,
