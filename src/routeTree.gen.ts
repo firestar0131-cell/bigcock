@@ -14,6 +14,7 @@ import { Route as FitnessRouteImport } from './routes/fitness'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as DotReadOnlyRouteImport } from './routes/dot/read-only'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +41,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotReadOnlyRoute = DotReadOnlyRouteImport.update({
+  id: '/dot/read-only',
+  path: '/dot/read-only',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/history': typeof HistoryRoute
   '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
+  '/dot/read-only': typeof DotReadOnlyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/history': typeof HistoryRoute
   '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
+  '/dot/read-only': typeof DotReadOnlyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +70,23 @@ export interface FileRoutesById {
   '/history': typeof HistoryRoute
   '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
+  '/dot/read-only': typeof DotReadOnlyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/fitness' | '/history' | '/profile' | '/settings'
+  fullPaths:
+    '/' | '/fitness' | '/history' | '/profile' | '/settings' | '/dot/read-only'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/fitness' | '/history' | '/profile' | '/settings'
-  id: '__root__' | '/' | '/fitness' | '/history' | '/profile' | '/settings'
+  to:
+    '/' | '/fitness' | '/history' | '/profile' | '/settings' | '/dot/read-only'
+  id:
+    | '__root__'
+    | '/'
+    | '/fitness'
+    | '/history'
+    | '/profile'
+    | '/settings'
+    | '/dot/read-only'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +95,7 @@ export interface RootRouteChildren {
   HistoryRoute: typeof HistoryRoute
   ProfileRoute: typeof ProfileRoute
   SettingsRoute: typeof SettingsRoute
+  DotReadOnlyRoute: typeof DotReadOnlyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +135,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dot/read-only': {
+      id: '/dot/read-only'
+      path: '/dot/read-only'
+      fullPath: '/dot/read-only'
+      preLoaderRoute: typeof DotReadOnlyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +151,7 @@ const rootRouteChildren: RootRouteChildren = {
   HistoryRoute: HistoryRoute,
   ProfileRoute: ProfileRoute,
   SettingsRoute: SettingsRoute,
+  DotReadOnlyRoute: DotReadOnlyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

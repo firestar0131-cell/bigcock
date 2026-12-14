@@ -49,7 +49,14 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      if (new URL(request.url).pathname !== "/dot/read-only") return normalized;
+      const headers = new Headers(normalized.headers);
+      headers.set("Cache-Control", "private, no-store, max-age=0");
+      headers.set("Pragma", "no-cache");
+      headers.set("Referrer-Policy", "no-referrer");
+      headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+      return new Response(normalized.body, { status: normalized.status, headers });
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {
