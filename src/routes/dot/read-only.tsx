@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/integrations/supabase/client";
 
 type Grant = {
   id: string;
@@ -13,20 +14,30 @@ type Set = { setNumber: number; weightKg: number; reps: number };
 type Workout = { date: string; exercises: { name: string; sets: Set[] }[] };
 type Export = { items: Workout[] };
 
-const enabled = import.meta.env["VITE_DOT_TEST_MODE"] === "true";
-const url = import.meta.env["VITE_DOT_SUPABASE_URL"] as string | undefined;
-const key = import.meta.env["VITE_DOT_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
+const testMode = import.meta.env["VITE_DOT_TEST_MODE"] === "true";
+const productionMode = import.meta.env["VITE_DOT_PRODUCTION_MODE"] === "true";
 
-function testClient(): SupabaseClient | null {
-  if (!enabled || !url || !key || typeof window === "undefined") return null;
+function viewerClient(): SupabaseClient | null {
+  if (typeof window === "undefined" || testMode === productionMode) return null;
+  const url = productionMode
+    ? SUPABASE_URL
+    : (import.meta.env["VITE_DOT_SUPABASE_URL"] as string | undefined);
+  const key = productionMode
+    ? SUPABASE_PUBLISHABLE_KEY
+    : (import.meta.env["VITE_DOT_SUPABASE_PUBLISHABLE_KEY"] as string | undefined);
+  if (!url || !key) return null;
   try {
-    // A preview must never point this independent viewer at BURNLOG production.
-    if (new URL(url).hostname === "lbufgwwtnugnesdszzrd.supabase.co") return null;
+    const isProduction = new URL(url).hostname === "lbufgwwtnugnesdszzrd.supabase.co";
+    if (isProduction !== productionMode) return null;
   } catch {
     return null;
   }
   return createClient(url, key, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: "burnlog-dot-viewer-test" },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      storageKey: productionMode ? "burnlog-dot-viewer" : "burnlog-dot-viewer-test",
+    },
     global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
   });
 }
@@ -55,7 +66,7 @@ function DotReadOnly() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setClient(testClient());
+    setClient(viewerClient());
   }, []);
 
   useEffect(() => {
@@ -110,7 +121,7 @@ function DotReadOnly() {
     return (
       <main className="mx-auto max-w-3xl p-6">
         <h1 className="text-2xl font-bold">唯讀訓練紀錄</h1>
-        <p className="mt-3">此測試頁尚未啟用。</p>
+        <p className="mt-3">唯讀頁尚未啟用。</p>
       </main>
     );
 
@@ -157,7 +168,7 @@ function DotReadOnly() {
       </header>
       {!user ? (
         <form onSubmit={signIn} className="max-w-sm space-y-3 rounded-2xl border p-4">
-          <h2 className="font-bold">專用測試帳號登入</h2>
+          <h2 className="font-bold">專用唯讀帳號登入</h2>
           <label className="block text-sm">
             Email
             <input

@@ -57,12 +57,32 @@ test("dedicated viewer reads only a scoped workout projection and cannot write o
       CREATE POLICY fitness_accounts_insert ON public.fitness_accounts FOR INSERT TO authenticated WITH CHECK (user_id = (SELECT auth.uid()));
       CREATE POLICY fitness_accounts_update ON public.fitness_accounts FOR UPDATE TO authenticated USING (user_id = (SELECT auth.uid())) WITH CHECK (user_id = (SELECT auth.uid()));
       CREATE POLICY fitness_accounts_delete ON public.fitness_accounts FOR DELETE TO authenticated USING (user_id = (SELECT auth.uid()));
+      CREATE TABLE public.fitness_progress_photos (id uuid PRIMARY KEY, user_id uuid NOT NULL, note text NOT NULL DEFAULT '');
+      ALTER TABLE public.fitness_progress_photos ENABLE ROW LEVEL SECURITY;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON public.fitness_progress_photos TO authenticated;
+      CREATE POLICY fitness_photos_select ON public.fitness_progress_photos FOR SELECT TO authenticated USING (user_id = auth.uid());
+      CREATE POLICY fitness_photos_insert ON public.fitness_progress_photos FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+      CREATE POLICY fitness_photos_update ON public.fitness_progress_photos FOR UPDATE TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+      CREATE POLICY fitness_photos_delete ON public.fitness_progress_photos FOR DELETE TO authenticated USING (user_id = auth.uid());
+      CREATE SCHEMA storage;
+      CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
+        SELECT string_to_array(name, '/')
+      $$;
+      GRANT USAGE ON SCHEMA storage TO authenticated;
+      CREATE TABLE storage.objects (bucket_id text, name text PRIMARY KEY, metadata jsonb);
+      ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO authenticated;
+      CREATE POLICY fitness_images_select ON storage.objects FOR SELECT TO authenticated USING (bucket_id='fitness-progress-photos' AND (storage.foldername(name))[1]=auth.uid()::text);
+      CREATE POLICY fitness_images_insert ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id='fitness-progress-photos' AND (storage.foldername(name))[1]=auth.uid()::text);
+      CREATE POLICY fitness_images_update ON storage.objects FOR UPDATE TO authenticated USING (bucket_id='fitness-progress-photos' AND (storage.foldername(name))[1]=auth.uid()::text) WITH CHECK (bucket_id='fitness-progress-photos' AND (storage.foldername(name))[1]=auth.uid()::text);
+      CREATE POLICY fitness_images_delete ON storage.objects FOR DELETE TO authenticated USING (bucket_id='fitness-progress-photos' AND (storage.foldername(name))[1]=auth.uid()::text);
     `);
     const migration = (name) =>
       readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), "utf8");
     await db.exec(migration("20261214034734_dot_workout_read_grants.sql"));
     await db.exec(migration("20261214044034_dot_browser_viewer.sql"));
     await db.exec(migration("20261214062000_dot_workout_projection.sql"));
+    await db.exec(migration("20261214113000_dot_viewer_no_fitness_writes.sql"));
     await query("INSERT INTO auth.users(id) VALUES ($1),($2),($3),($4)", [
       alice,
       bob,
@@ -108,6 +128,14 @@ test("dedicated viewer reads only a scoped workout projection and cannot write o
     await denied(
       "INSERT INTO public.dot_workout_projection(owner_user_id,session_order,workout_date,exercises) VALUES ($1,999,'2026-12-10','[]')",
       [alice],
+    );
+    await denied(
+      "INSERT INTO public.fitness_progress_photos(id,user_id) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',$1)",
+      [viewer],
+    );
+    await denied(
+      "INSERT INTO storage.objects(bucket_id,name) VALUES ('fitness-progress-photos',$1)",
+      [viewer + "/test.jpg"],
     );
     assert.equal(
       (await rows("SELECT count(*)::integer AS n FROM public.dot_workout_grants"))[0].n,

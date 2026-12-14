@@ -3,8 +3,9 @@
 ## 狀態
 
 本分支保留 `c8012b3` 及 `b484b93`。新增 `/dot/read-only` 頁面及後續 migrations，
-**尚未套用至正式 Supabase、尚未部署正式 BURNLOG 網站**。在沒有獨立測試環境的三個
-`VITE_DOT_*` 設定時，頁面只顯示「尚未啟用」；程式也會拒絕目前正式 Supabase 網址。
+**尚未套用至正式 Supabase、尚未部署正式 BURNLOG 網站**。在沒有明確啟用設定時，
+頁面只顯示「尚未啟用」。測試模式拒絕正式 Supabase 網址；正式模式只接受既有
+BURNLOG 專案網址，兩種模式不能同時啟用。
 不得把測試專案的 Auth 帳號、密碼或 session token 寫進 Git、網址或對話。
 
 隔離測試已使用獨立 Supabase 專案 `burnlog-dot-test`（僅虛構資料）和獨立 Vercel
@@ -26,6 +27,8 @@ Vercel 測試專案沒有連接 Git，部署時只上傳此目錄的三個靜態
    同一檢視帳號會被資料庫 trigger 拒絕。
 4. `fitness_accounts` 保留原有擁有者 RLS；新 migration 額外禁止檢視帳號寫入該表。
    檢視帳號直接查詢擁有者原始 JSON 仍被 RLS 拒絕。
+   後續限制性政策也禁止檢視帳號寫入照片表及任何 Storage bucket，即使另有寬鬆的
+   上傳政策也不能繞過；一般帳號原有權限不變。
 5. `dot_workout_projection` 僅保存已完成訓練的日期、動作名稱、組序、重量與次數。
    原始帳號資料異動時，資料庫 trigger 會同步投影；未完成組與私人欄位不會進入投影。
    投影表只授予登入角色 SELECT，RLS 同時限制專用身分、擁有者、有效授權及日期。
@@ -35,10 +38,9 @@ Vercel 測試專案沒有連接 Git，部署時只上傳此目錄的三個靜態
 
 投影同步 trigger 需要資料庫權限寫投影表，但位於未暴露的 `dot_private` schema，
 一般登入角色沒有函式執行權。正式套用前仍需審核 trigger 對大量歷史紀錄更新的成本，
-並在實際正式 schema 上重跑所有 RLS 測試。專用帳號雖不能寫
-`fitness_accounts`，仍屬 Supabase 的 `authenticated` 角色；正式環境已有照片表
-與 Storage 寫入路徑，須於正式導入前逐一加上唯讀限制並驗證，不能假設此帳號
-天生對所有功能唯讀。
+並在實際正式 schema 上重跑所有 RLS 測試。專用帳號仍屬 Supabase 的
+`authenticated` 角色；本次限制已涵蓋現有健身帳號、照片表與 Storage 寫入，
+將來新增其他寫入路徑時仍需逐一檢查。
 
 ## 頁面與登入
 
@@ -59,6 +61,10 @@ Vercel 測試專案沒有連接 Git，部署時只上傳此目錄的三個靜態
 自己電腦開啟該檔，於 Dot 的瀏覽器接管畫面手動輸入，不要貼在聊天中。這個
 靜態測試頁的存取憑證只留在當前瀏覽器記憶體，重新整理會要求再次登入。
 
+正式 BURNLOG 應用程式的同一路徑另有獨立開關 `VITE_DOT_PRODUCTION_MODE=true`；
+此時使用現有正式 Supabase 公開連線資訊，但使用獨立的瀏覽器登入儲存位置，避免
+與一般 BURNLOG 登入共用 session。**正式開關尚未設定，正式頁面尚未部署。**
+
 ## 隔離驗證與未完成步驟
 
 `tests/dot-browser-db.test.mjs` 以 PostgreSQL WASM 和虛構帳號驗證 migration。
@@ -74,6 +80,10 @@ Vercel 測試專案沒有連接 Git，部署時只上傳此目錄的三個靜態
 讀取虛構訓練成功。另以暫時授權在隔離資料庫中驗證：授權有效時可讀，設為撤銷後
 同一讀取立即遭拒。驗證交易已回滾，原本的測試授權仍有效。正式環境 migration／
 部署仍需另行審批。測試專案的初始 grant 為七日有效，過期後要由擁有者重新授權。
+
+在獨立測試專案又驗證專用帳號無法新增、修改或刪除照片表及 Storage 物件；
+一般帳號的照片表新增、修改、刪除和 Storage 新增、修改仍可用。即使暫時加入
+寬鬆的 Storage 上傳政策，專用帳號也無法繞過限制性政策。全部測試資料變更均回滾。
 
 新 migration 已把公開 RPC 改為 `SECURITY INVOKER`，Supabase 安全檢查不再報告
 公開可執行的 `SECURITY DEFINER` 警告。這只代表該警告已消除，不代表正式資料
