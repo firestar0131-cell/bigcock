@@ -2,7 +2,7 @@
 
 ## 狀態
 
-本分支保留 `c8012b3` 及 `b484b93`。新增 `/dot/read-only` 頁面及第二份 migration，
+本分支保留 `c8012b3` 及 `b484b93`。新增 `/dot/read-only` 頁面及後續 migrations，
 **尚未套用至正式 Supabase、尚未部署正式 BURNLOG 網站**。在沒有獨立測試環境的三個
 `VITE_DOT_*` 設定時，頁面只顯示「尚未啟用」；程式也會拒絕目前正式 Supabase 網址。
 不得把測試專案的 Auth 帳號、密碼或 session token 寫進 Git、網址或對話。
@@ -26,15 +26,19 @@ Vercel 測試專案沒有連接 Git，部署時只上傳此目錄的三個靜態
    同一檢視帳號會被資料庫 trigger 拒絕。
 4. `fitness_accounts` 保留原有擁有者 RLS；新 migration 額外禁止檢視帳號寫入該表。
    檢視帳號直接查詢擁有者原始 JSON 仍被 RLS 拒絕。
-5. `read_dot_workouts_for_viewer` 是唯一跨擁有者讀取路徑。因使用者不同，它需要
-   `SECURITY DEFINER`，所以函式先驗證登入身分、單一擁有者綁定、授權、到期及
-   日期範圍，再讀取原始資料，且僅輸出已完成訓練的日期、動作名稱、組序、重量
-   與次數。函式沒有寫入語句，不接受擁有者 ID；`anon` 無執行權。
+5. `dot_workout_projection` 僅保存已完成訓練的日期、動作名稱、組序、重量與次數。
+   原始帳號資料異動時，資料庫 trigger 會同步投影；未完成組與私人欄位不會進入投影。
+   投影表只授予登入角色 SELECT，RLS 同時限制專用身分、擁有者、有效授權及日期。
+6. `read_dot_workouts_for_viewer` 現為 `SECURITY INVOKER`，依呼叫者的 RLS 讀取投影，
+   並檢查授權、期限及最大日期範圍；不接受擁有者 ID，也沒有寫入語句。
+   `anon` 無執行權。投影直接查詢也受同一套 RLS 限制。
 
-`SECURITY DEFINER` 是本方案最需審查的部分。正式套用前應在獨立 Supabase 專案
-用真實 JWT／PostgREST 驗證，並再次審核函式所有授權分支。專用帳號雖不能寫
-`fitness_accounts`，仍屬 Supabase 的 `authenticated` 角色；新增其他資料表時需
-逐一檢查其 RLS，不能假設它天生對所有功能唯讀。
+投影同步 trigger 需要資料庫權限寫投影表，但位於未暴露的 `dot_private` schema，
+一般登入角色沒有函式執行權。正式套用前仍需審核 trigger 對大量歷史紀錄更新的成本，
+並在實際正式 schema 上重跑所有 RLS 測試。專用帳號雖不能寫
+`fitness_accounts`，仍屬 Supabase 的 `authenticated` 角色；正式環境已有照片表
+與 Storage 寫入路徑，須於正式導入前逐一加上唯讀限制並驗證，不能假設此帳號
+天生對所有功能唯讀。
 
 ## 頁面與登入
 
@@ -63,17 +67,17 @@ Vercel 測試專案沒有連接 Git，部署時只上傳此目錄的三個靜態
 該路徑是本機暫存，不可提交。
 
 已在獨立測試專案完成實際 Supabase Auth、RLS、RPC 測試；直接讀原始 JSON、修改
-原始紀錄、超出日期範圍及未登入呼叫皆被拒絕。測試站的普通網址直接回應 200，
+原始紀錄、超出日期範圍及未登入呼叫皆被拒絕。新增投影 migration 後，重新以
+實際部署端點驗證登入、唯讀 RPC、投影 RLS、原始資料隔離及未登入拒絕；資料庫中
+驗證原始訓練更新會同步到投影，撤銷後 RPC 與直接投影查詢都失效。測試站普通網址回應 200，
 且 `Cache-Control` 為 `private, no-store`。使用者已在 Dot 雲端瀏覽器驗證登入與
 讀取虛構訓練成功。另以暫時授權在隔離資料庫中驗證：授權有效時可讀，設為撤銷後
 同一讀取立即遭拒。驗證交易已回滾，原本的測試授權仍有效。正式環境 migration／
 部署仍需另行審批。測試專案的初始 grant 為七日有效，過期後要由擁有者重新授權。
 
-Supabase 安全檢查指出公開 RPC 使用 `SECURITY DEFINER`。已核對實際權限：`anon`
-不能執行，`authenticated` 可呼叫；函式會檢查專用身分、授權擁有者、期限、撤銷、
-日期範圍及輸出欄位。這是目前的跨帳號讀取設計，**警告尚未消除**，不能視為已通過
-正式資料安全審查。接入真實紀錄前應優先改為只含允許欄位的資料庫投影並以 RLS
-授權檢視帳號讀取，或對現有高權限函式進行獨立安全審查及明確風險接受。測試專案的
+新 migration 已把公開 RPC 改為 `SECURITY INVOKER`，Supabase 安全檢查不再報告
+公開可執行的 `SECURITY DEFINER` 警告。這只代表該警告已消除，不代表正式資料
+安全審查已完成。測試專案的
 `dot_readonly_identities` 沒有 RLS policy 是刻意拒絕所有一般使用者讀寫。測試
 專案另有預設的 leaked-password protection 警告；目前只有隨機虛構帳號。
 

@@ -62,6 +62,7 @@ test("dedicated viewer reads only a scoped workout projection and cannot write o
       readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), "utf8");
     await db.exec(migration("20261214034734_dot_workout_read_grants.sql"));
     await db.exec(migration("20261214044034_dot_browser_viewer.sql"));
+    await db.exec(migration("20261214062000_dot_workout_projection.sql"));
     await query("INSERT INTO auth.users(id) VALUES ($1),($2),($3),($4)", [
       alice,
       bob,
@@ -101,6 +102,14 @@ test("dedicated viewer reads only a scoped workout projection and cannot write o
       0,
     );
     assert.equal(
+      (await rows("SELECT count(*)::integer AS n FROM public.dot_workout_projection"))[0].n,
+      1,
+    );
+    await denied(
+      "INSERT INTO public.dot_workout_projection(owner_user_id,session_order,workout_date,exercises) VALUES ($1,999,'2026-12-10','[]')",
+      [alice],
+    );
+    assert.equal(
       (await rows("SELECT count(*)::integer AS n FROM public.dot_workout_grants"))[0].n,
       1,
     );
@@ -119,6 +128,15 @@ test("dedicated viewer reads only a scoped workout projection and cannot write o
       ],
     });
     assert.doesNotMatch(JSON.stringify(result), /BOB|PRIVATE|weights|note|finishedAt/);
+    assert.equal(
+      (
+        await rows(
+          "SELECT count(*)::integer AS n FROM public.dot_workout_projection WHERE owner_user_id=$1",
+          [bob],
+        )
+      )[0].n,
+      0,
+    );
     assert.equal(
       (
         await query("UPDATE public.fitness_accounts SET payload=$1 WHERE user_id=$2", [
@@ -185,6 +203,10 @@ test("dedicated viewer reads only a scoped workout projection and cannot write o
     await as("authenticated", alice);
     await query("UPDATE public.dot_workout_grants SET revoked_at=now() WHERE id=$1", [grant]);
     await as("authenticated", viewer);
+    assert.equal(
+      (await rows("SELECT count(*)::integer AS n FROM public.dot_workout_projection"))[0].n,
+      0,
+    );
     await denied("SELECT public.read_dot_workouts_for_viewer($1,'2026-12-01','2026-12-31')", [
       grant,
     ]);
