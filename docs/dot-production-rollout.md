@@ -1,4 +1,4 @@
-# Dot 唯讀訓練：正式環境執行計畫（待核准）
+# Dot 唯讀訓練：正式環境執行與回滾紀錄
 
 ## 目標與目前狀態
 
@@ -7,8 +7,8 @@
   `lbufgwwtnugnesdszzrd`。
 - 正式專案目前沒有 Dot migrations，正式網站沒有啟用 Dot 唯讀頁。
 - 隔離測試站與測試資料庫僅含虛構紀錄，不能直接將其帳號或授權搬到正式環境。
-- 本計畫是審查稿；未經使用者確認，不執行正式 migration、建立正式帳號、
-  設定開關或部署正式網站。
+- 使用者已確認進入正式階段。2026-12-14 已套用五份 Dot migration、
+  啟用正式開關並部署唯讀頁。未建立或重設 Auth 帳號、密碼。
 
 ## 上線前核對
 
@@ -16,7 +16,8 @@
    `20261214034734_dot_workout_read_grants.sql`、
    `20261214044034_dot_browser_viewer.sql`、
    `20261214062000_dot_workout_projection.sql`、
-   `20261214113000_dot_viewer_no_fitness_writes.sql`。
+   `20261214113000_dot_viewer_no_fitness_writes.sql`、
+   `20261214150000_dot_viewer_no_other_writes.sql`。
 2. 核對正式 `fitness_accounts`、`fitness_progress_photos`、`storage.objects`
    的現有欄位、RLS 和政策。已唯讀檢查現有兩張健身表與照片政策；正式變更前重查。
 3. 確認完整網站 build、type check、既有測試與隔離資料庫測試通過，並檢查
@@ -61,3 +62,15 @@
    Dot 專用政策／函式／授權表。**不刪除或重設 `fitness_accounts`、
    `fitness_progress_photos`、Storage 原始照片或任何使用者紀錄。**
 3. 回復 migration 前一般使用者的 RLS 政策，驗證一般訓練與照片功能可正常寫入。
+
+## 2026-12-14 實際驗證
+
+- 正式 migration 全部成功；原始 `fitness_accounts` 保留。投影回填完成。
+- `read_dot_workouts_for_viewer` 為 `SECURITY INVOKER`；`anon` 無執行權，
+  實際未登入 HTTP 呼叫回應 401。
+- 以資料庫角色驗證檢視帳號只見授權紀錄與白名單欄位，不能直接讀寫原始帳號；
+  原擁有者仍可更新自己的訓練。暫時授權撤銷後讀取被拒，正式授權未受影響。
+- 正式網站 `/dot/read-only` 回應 200 與 `private, no-store`，初始 HTML 即有
+  登入表單且不含訓練數值；首頁與健身頁路由亦回應 200。
+- 網站目前由分支的正式 deployment 提供，尚未合併至 `main`；後續 `main`
+  部署可能覆蓋此頁，合併前應保留此風險提示。
