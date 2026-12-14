@@ -65,6 +65,9 @@ function DotReadOnly() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [grants, setGrants] = useState<Grant[]>([]);
+  const [grantsLoading, setGrantsLoading] = useState(false);
+  const [grantsError, setGrantsError] = useState(false);
+  const [grantRefresh, setGrantRefresh] = useState(0);
   const [grantId, setGrantId] = useState("");
   const [firstDate, setFirstDate] = useState("");
   const [lastDate, setLastDate] = useState("");
@@ -93,23 +96,30 @@ function DotReadOnly() {
     };
   }, [client]);
 
+  const userId = user?.id;
   useEffect(() => {
-    if (!client || !user) {
+    if (!client || !userId) {
       setGrants([]);
       setGrantId("");
+      setGrantsLoading(false);
+      setGrantsError(false);
       return;
     }
     let active = true;
+    setGrantsLoading(true);
+    setGrantsError(false);
     void client
       .from("dot_workout_grants")
       .select("id,first_date,last_date,expires_at,revoked_at")
-      .eq("viewer_user_id", user.id)
+      .eq("viewer_user_id", userId)
       .is("revoked_at", null)
       .gt("expires_at", new Date().toISOString())
       .order("expires_at", { ascending: true })
       .then(({ data, error }) => {
         if (!active) return;
+        setGrantsLoading(false);
         if (error) {
+          setGrantsError(true);
           setMessage("無法讀取授權，請稍後重試。");
           return;
         }
@@ -122,7 +132,7 @@ function DotReadOnly() {
     return () => {
       active = false;
     };
-  }, [client, user]);
+  }, [client, userId, grantRefresh]);
 
   if (!config)
     return (
@@ -218,8 +228,19 @@ function DotReadOnly() {
               登出
             </button>
           </div>
-          {grants.length === 0 ? (
-            <p>目前沒有有效的唯讀授權。</p>
+          {grantsLoading ? (
+            <p aria-live="polite">正在讀取唯讀授權…</p>
+          ) : grantsError || grants.length === 0 ? (
+            <div className="space-y-2">
+              <p>{grantsError ? "無法讀取授權。" : "目前沒有有效的唯讀授權。"}</p>
+              <button
+                type="button"
+                className="text-sm underline"
+                onClick={() => setGrantRefresh((value) => value + 1)}
+              >
+                重新讀取授權
+              </button>
+            </div>
           ) : (
             <form onSubmit={read} className="grid gap-3 rounded-2xl border p-4 sm:grid-cols-3">
               <label className="text-sm">
