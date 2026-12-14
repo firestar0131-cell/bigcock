@@ -3,11 +3,14 @@
 ## 目前狀態
 
 `src/lib/fitness/dot-readonly.ts` 提供可注入資料來源的 `Request → Response` 唯讀入口。
-這一版**沒有掛上公開路由、沒有連接正式 Supabase、沒有建立任何授權憑證，也沒有連通 Dot**。
+這個早期原型**沒有掛上公開路由、沒有連接正式 Supabase、沒有建立正式授權憑證，也沒有連通 Dot**。
 測試僅使用兩個虛構帳號與虛構訓練。
 
-另有 `supabase/migrations/20261214034734_dot_workout_read_grants.sql`，目前只在隔離的
-PostgreSQL WASM 中測試，**尚未套用任何 Supabase 專案**。此 migration 為正式連接
+後續新增了獨立的 Dot 瀏覽器測試頁、資料庫檢視身分與虛構資料測試專案；請見
+[`dot-browser-viewer.md`](./dot-browser-viewer.md)。正式 BURNLOG 仍未套用或部署這些改動。
+
+另有 `supabase/migrations/20261214034734_dot_workout_read_grants.sql`，已在隔離的
+PostgreSQL WASM 及獨立虛構資料 Supabase 測試專案驗證，**尚未套用正式專案**。此 migration 為正式連接
 準備授權表與 `read_dot_workouts` 唯讀函式；現有 TypeScript 原型未接到它，也沒有
 可供 Dot 呼叫的正式端點。
 

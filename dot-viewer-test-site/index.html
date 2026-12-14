@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>BURNLOG Dot 唯讀測試</title>
+    <style>
+      :root {
+        font-family: system-ui, "Noto Sans TC", sans-serif;
+        color: #18212b;
+        background: #f5f7f7;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+      }
+      main {
+        max-width: 780px;
+        margin: auto;
+      }
+      h1 {
+        margin: 8px 0;
+        font-size: 28px;
+      }
+      p {
+        color: #53606e;
+      }
+      section {
+        background: white;
+        border: 1px solid #dbe2e6;
+        border-radius: 16px;
+        padding: 18px;
+        margin-top: 18px;
+      }
+      label {
+        display: block;
+        margin: 12px 0;
+        font-size: 14px;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+      }
+      input,
+      select {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        padding: 10px;
+        margin-top: 5px;
+        border: 1px solid #c6d0d8;
+        border-radius: 10px;
+        background: white;
+      }
+      button {
+        min-height: 44px;
+        padding: 8px 18px;
+        border: 0;
+        border-radius: 10px;
+        background: #18212b;
+        color: white;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      #logout {
+        float: right;
+        background: #e4e8ea;
+        color: #18212b;
+      }
+      .muted {
+        color: #687583;
+        font-size: 14px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        min-width: 480px;
+        width: 100%;
+        text-align: left;
+      }
+      td,
+      th {
+        padding: 10px 6px;
+        border-bottom: 1px solid #e2e8ec;
+      }
+      pre {
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 12px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="muted">BURNLOG / DOT / TEST</p>
+      <h1>唯讀訓練紀錄</h1>
+      <p>這是獨立測試網站，只含虛構訓練資料。此登入帳號無法修改原始健身紀錄。</p>
+      <p id="message" role="status"></p>
+      <section id="login-panel">
+        <h2>專用測試帳號登入</h2>
+        <form id="login-form">
+          <label>Email<input id="email" type="email" autocomplete="username" required /></label>
+          <label
+            >密碼<input id="password" type="password" autocomplete="current-password" required
+          /></label>
+          <button type="submit">登入</button>
+        </form>
+      </section>
+      <section id="records-panel" hidden>
+        <button id="logout" type="button">登出</button>
+        <h2>授權範圍</h2>
+        <form id="read-form">
+          <label>授權<select id="grant" required></select></label>
+          <label>開始日期<input id="from" type="date" required /></label>
+          <label>結束日期<input id="to" type="date" required /></label>
+          <button type="submit">讀取訓練紀錄</button>
+        </form>
+      </section>
+      <section id="result-panel" hidden>
+        <h2>訓練表格</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>動作</th>
+                <th>組序</th>
+                <th>重量 (kg)</th>
+                <th>次數</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p id="empty" hidden>這段日期沒有已完成訓練。</p>
+        <h2>結構化 JSON</h2>
+        <pre id="json"></pre>
+      </section>
+    </main>
+    <script src="/config.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

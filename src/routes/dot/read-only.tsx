@@ -1,0 +1,313 @@
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+
+type Grant = {
+  id: string;
+  first_date: string;
+  last_date: string;
+  expires_at: string;
+  revoked_at: string | null;
+};
+type Set = { setNumber: number; weightKg: number; reps: number };
+type Workout = { date: string; exercises: { name: string; sets: Set[] }[] };
+type Export = { items: Workout[] };
+
+const enabled = import.meta.env["VITE_DOT_TEST_MODE"] === "true";
+const url = import.meta.env["VITE_DOT_SUPABASE_URL"] as string | undefined;
+const key = import.meta.env["VITE_DOT_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
+
+function testClient(): SupabaseClient | null {
+  if (!enabled || !url || !key || typeof window === "undefined") return null;
+  try {
+    // A preview must never point this independent viewer at BURNLOG production.
+    if (new URL(url).hostname === "lbufgwwtnugnesdszzrd.supabase.co") return null;
+  } catch {
+    return null;
+  }
+  return createClient(url, key, {
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: "burnlog-dot-viewer-test" },
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
+  });
+}
+
+export const Route = createFileRoute("/dot/read-only")({
+  head: () => ({
+    meta: [
+      { title: "唯讀訓練紀錄 — BURNLOG" },
+      { name: "robots", content: "noindex,nofollow,noarchive" },
+    ],
+  }),
+  component: DotReadOnly,
+});
+
+function DotReadOnly() {
+  const [client, setClient] = useState<SupabaseClient | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [grants, setGrants] = useState<Grant[]>([]);
+  const [grantId, setGrantId] = useState("");
+  const [firstDate, setFirstDate] = useState("");
+  const [lastDate, setLastDate] = useState("");
+  const [result, setResult] = useState<Export | null>(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setClient(testClient());
+  }, []);
+
+  useEffect(() => {
+    if (!client) return;
+    let active = true;
+    void client.auth.getUser().then(({ data }) => {
+      if (active) setUser(data.user);
+    });
+    const { data } = client.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setResult(null);
+      setPassword("");
+    });
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
+  }, [client]);
+
+  useEffect(() => {
+    if (!client || !user) {
+      setGrants([]);
+      setGrantId("");
+      return;
+    }
+    let active = true;
+    void client
+      .from("dot_workout_grants")
+      .select("id,first_date,last_date,expires_at,revoked_at")
+      .eq("viewer_user_id", user.id)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .order("expires_at", { ascending: true })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setMessage("無法讀取授權，請稍後重試。");
+          return;
+        }
+        const rows = (data ?? []) as Grant[];
+        setGrants(rows);
+        setGrantId(rows[0]?.id ?? "");
+        setFirstDate(rows[0]?.first_date ?? "");
+        setLastDate(rows[0]?.last_date ?? "");
+      });
+    return () => {
+      active = false;
+    };
+  }, [client, user]);
+
+  if (!client)
+    return (
+      <main className="mx-auto max-w-3xl p-6">
+        <h1 className="text-2xl font-bold">唯讀訓練紀錄</h1>
+        <p className="mt-3">此測試頁尚未啟用。</p>
+      </main>
+    );
+
+  const selected = grants.find((grant) => grant.id === grantId);
+  async function signIn(event: React.FormEvent) {
+    event.preventDefault();
+    if (!client || busy) return;
+    setBusy(true);
+    setMessage("");
+    const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
+    setPassword("");
+    setBusy(false);
+    if (error) setMessage("登入失敗，請確認專用帳號資料。");
+  }
+  async function read(event: React.FormEvent) {
+    event.preventDefault();
+    if (!client || !selected || busy) return;
+    setResult(null);
+    setMessage("");
+    if (firstDate < selected.first_date || lastDate > selected.last_date || firstDate > lastDate) {
+      setMessage("日期必須位於授權範圍內。");
+      return;
+    }
+    setBusy(true);
+    const { data, error } = await client.rpc("read_dot_workouts_for_viewer", {
+      p_grant_id: grantId,
+      p_first_date: firstDate,
+      p_last_date: lastDate,
+    });
+    setBusy(false);
+    if (error) {
+      setMessage("讀取失敗；授權可能已過期或被撤銷。");
+      return;
+    }
+    setResult(data as Export);
+  }
+
+  return (
+    <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 text-ink">
+      <header>
+        <p className="font-mono text-xs tracking-widest text-muted">BURNLOG / DOT</p>
+        <h1 className="text-2xl font-black">唯讀訓練紀錄</h1>
+        <p className="text-sm text-muted">僅顯示授權範圍內已完成訓練的動作、重量與次數。</p>
+      </header>
+      {!user ? (
+        <form onSubmit={signIn} className="max-w-sm space-y-3 rounded-2xl border p-4">
+          <h2 className="font-bold">專用測試帳號登入</h2>
+          <label className="block text-sm">
+            Email
+            <input
+              className="mt-1 w-full rounded-lg border p-3"
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="block text-sm">
+            密碼
+            <input
+              className="mt-1 w-full rounded-lg border p-3"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          <button
+            disabled={busy}
+            className="rounded-lg bg-ink px-4 py-3 text-paper disabled:opacity-50"
+          >
+            登入
+          </button>
+        </form>
+      ) : (
+        <>
+          <div className="flex justify-end">
+            <button
+              className="text-sm underline"
+              onClick={() => {
+                void client.auth.signOut();
+                setResult(null);
+              }}
+            >
+              登出
+            </button>
+          </div>
+          {grants.length === 0 ? (
+            <p>目前沒有有效的唯讀授權。</p>
+          ) : (
+            <form onSubmit={read} className="grid gap-3 rounded-2xl border p-4 sm:grid-cols-3">
+              <label className="text-sm">
+                授權
+                <select
+                  className="mt-1 w-full rounded-lg border p-3"
+                  value={grantId}
+                  onChange={(e) => {
+                    const next = grants.find((g) => g.id === e.target.value);
+                    setGrantId(e.target.value);
+                    setFirstDate(next?.first_date ?? "");
+                    setLastDate(next?.last_date ?? "");
+                    setResult(null);
+                  }}
+                >
+                  {grants.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.first_date} 至 {g.last_date}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">
+                開始日期
+                <input
+                  className="mt-1 w-full rounded-lg border p-3"
+                  type="date"
+                  required
+                  min={selected?.first_date}
+                  max={selected?.last_date}
+                  value={firstDate}
+                  onChange={(e) => setFirstDate(e.target.value)}
+                />
+              </label>
+              <label className="text-sm">
+                結束日期
+                <input
+                  className="mt-1 w-full rounded-lg border p-3"
+                  type="date"
+                  required
+                  min={selected?.first_date}
+                  max={selected?.last_date}
+                  value={lastDate}
+                  onChange={(e) => setLastDate(e.target.value)}
+                />
+              </label>
+              <button
+                disabled={busy}
+                className="rounded-lg bg-ink px-4 py-3 text-paper disabled:opacity-50 sm:col-span-3"
+              >
+                {busy ? "讀取中…" : "讀取訓練紀錄"}
+              </button>
+            </form>
+          )}
+          {result && (
+            <>
+              <section className="overflow-x-auto rounded-2xl border p-4">
+                <h2 className="mb-3 font-bold">訓練表格</h2>
+                <table className="w-full min-w-[440px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="p-2">日期</th>
+                      <th className="p-2">動作</th>
+                      <th className="p-2">組序</th>
+                      <th className="p-2">重量 (kg)</th>
+                      <th className="p-2">次數</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.items.flatMap((workout, i) =>
+                      workout.exercises.flatMap((exercise, j) =>
+                        exercise.sets.map((set, k) => (
+                          <tr className="border-b" key={`${i}-${j}-${k}`}>
+                            <td className="p-2">{workout.date}</td>
+                            <td className="p-2">{exercise.name}</td>
+                            <td className="p-2">{set.setNumber}</td>
+                            <td className="p-2">{set.weightKg}</td>
+                            <td className="p-2">{set.reps}</td>
+                          </tr>
+                        )),
+                      ),
+                    )}
+                  </tbody>
+                </table>
+                {result.items.length === 0 && (
+                  <p className="py-3 text-sm">這段日期沒有已完成訓練。</p>
+                )}
+              </section>
+              <section className="rounded-2xl border p-4">
+                <h2 className="mb-3 font-bold">結構化 JSON</h2>
+                <pre
+                  className="overflow-x-auto whitespace-pre-wrap break-all text-xs"
+                  data-testid="dot-json"
+                >
+                  {JSON.stringify(result, null, 2)}
+                </pre>
+              </section>
+            </>
+          )}
+        </>
+      )}
+      {message && (
+        <p role="status" className="rounded-lg bg-red-500/10 p-3 text-sm">
+          {message}
+        </p>
+      )}
+    </main>
+  );
+}
