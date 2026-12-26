@@ -1,3 +1,4 @@
+import { METRICS } from "@/lib/fitness/body-composition";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -12,7 +13,11 @@ type Grant = {
 };
 type Set = { setNumber: number; weightKg: number; reps: number };
 type Workout = { date: string; exercises: { name: string; sets: Set[] }[] };
-type Export = { items: Workout[] };
+type Measurement = { date: string; measuredAt: string | null } & Record<
+  (typeof METRICS)[number]["key"],
+  number | null
+>;
+type Export = { items: Workout[]; measurements?: Measurement[] };
 
 const testMode = import.meta.env["VITE_DOT_TEST_MODE"] === "true";
 const productionMode = import.meta.env["VITE_DOT_PRODUCTION_MODE"] === "true";
@@ -52,7 +57,7 @@ function viewerClient(): SupabaseClient | null {
 export const Route = createFileRoute("/dot/read-only")({
   head: () => ({
     meta: [
-      { title: "唯讀訓練紀錄 — BURNLOG" },
+      { title: "BURNLOG 唯讀紀錄 — BURNLOG" },
       { name: "robots", content: "noindex,nofollow,noarchive" },
     ],
   }),
@@ -137,7 +142,7 @@ function DotReadOnly() {
   if (!config)
     return (
       <main className="mx-auto max-w-3xl p-6">
-        <h1 className="text-2xl font-bold">唯讀訓練紀錄</h1>
+        <h1 className="text-2xl font-bold">BURNLOG 唯讀紀錄</h1>
         <p className="mt-3">唯讀頁尚未啟用。</p>
       </main>
     );
@@ -163,25 +168,32 @@ function DotReadOnly() {
       return;
     }
     setBusy(true);
-    const { data, error } = await client.rpc("read_dot_workouts_for_viewer", {
+    const args = {
       p_grant_id: grantId,
       p_first_date: firstDate,
       p_last_date: lastDate,
-    });
+    };
+    const [{ data, error }, body] = await Promise.all([
+      client.rpc("read_dot_workouts_for_viewer", args),
+      client.rpc("read_dot_body_for_viewer", args),
+    ]);
     setBusy(false);
     if (error) {
       setMessage("讀取失敗；授權可能已過期或被撤銷。");
       return;
     }
-    setResult(data as Export);
+    if (body.error) setMessage("體組成暫時無法讀取，請稍後重試。");
+    setResult({ ...data, measurements: body.data ?? undefined });
   }
 
   return (
     <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 text-ink">
       <header>
         <p className="font-mono text-xs tracking-widest text-muted">BURNLOG / DOT</p>
-        <h1 className="text-2xl font-black">唯讀訓練紀錄</h1>
-        <p className="text-sm text-muted">僅顯示授權範圍內已完成訓練的動作、重量與次數。</p>
+        <h1 className="text-2xl font-black">BURNLOG 唯讀紀錄</h1>
+        <p className="text-sm text-muted">
+          顯示授權日期內的已完成訓練，以及另行授權的體重與體組成。
+        </p>
       </header>
       {!user ? (
         <form onSubmit={signIn} className="max-w-sm space-y-3 rounded-2xl border p-4">
@@ -291,7 +303,7 @@ function DotReadOnly() {
                 disabled={busy}
                 className="rounded-lg bg-ink px-4 py-3 text-paper disabled:opacity-50 sm:col-span-3"
               >
-                {busy ? "讀取中…" : "讀取訓練紀錄"}
+                {busy ? "讀取中…" : "讀取授權紀錄"}
               </button>
             </form>
           )}
@@ -329,6 +341,50 @@ function DotReadOnly() {
                   <p className="py-3 text-sm">這段日期沒有已完成訓練。</p>
                 )}
               </section>
+              {result.measurements && (
+                <section className="min-w-0 rounded-2xl border p-4">
+                  <h2 className="mb-3 font-bold">體重與體組成</h2>
+                  {result.measurements.length === 0 ? (
+                    <p>這段日期沒有量測紀錄。</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full whitespace-nowrap text-right text-sm">
+                        <thead>
+                          <tr>
+                            <th>紀錄日期</th>
+                            <th>測量時間（台灣）</th>
+                            {METRICS.map((m) => (
+                              <th className="px-2" key={m.key}>
+                                {m.label} ({m.unit})
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {result.measurements.map((row, i) => (
+                            <tr key={i} className="border-t">
+                              <td>{row.date}</td>
+                              <td className="p-2">
+                                {row.measuredAt
+                                  ? new Date(row.measuredAt).toLocaleString("zh-TW", {
+                                      timeZone: "Asia/Taipei",
+                                      hour12: false,
+                                    })
+                                  : "—"}
+                              </td>
+                              {METRICS.map((m) => (
+                                <td className="px-2" key={m.key}>
+                                  {row[m.key]?.toFixed(m.digits) ?? "—"}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              )}
               <section className="rounded-2xl border p-4">
                 <h2 className="mb-3 font-bold">結構化 JSON</h2>
                 <pre
