@@ -18,8 +18,8 @@ import { card, secondary } from "./shared";
 
 const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
 const colors = [
-  "bg-halo/35 text-ink",
-  "bg-halo2/35 text-ink",
+  "bg-halo/15 text-halo",
+  "bg-halo2/15 text-halo2",
   "bg-halo3/35 text-ink",
   "bg-blue-500/20 text-ink",
   "bg-violet-500/20 text-ink",
@@ -154,7 +154,7 @@ export function WorkoutHistoryCalendar({
                 aria-pressed={selected === date}
                 aria-current={date === today ? "date" : undefined}
                 onClick={() => setSelected(date)}
-                className={`min-h-20 min-w-0 rounded-lg border p-1 text-left text-xs focus-visible:outline-2 focus-visible:outline-ink ${selected === date ? "border-ink bg-ink/5" : "border-ink/10"} ${date === today ? "ring-2 ring-halo" : ""}`}
+                className={`min-h-16 sm:min-h-20 min-w-0 rounded-lg border p-1 text-left text-xs focus-visible:outline-2 focus-visible:outline-ink ${selected === date ? "border-halo bg-halo/15" : "border-ink/10"} ${date === today ? "ring-2 ring-halo" : ""}`}
               >
                 <span
                   className={`inline-flex size-6 items-center justify-center rounded-full ${date === today ? "bg-ink text-paper" : ""}`}

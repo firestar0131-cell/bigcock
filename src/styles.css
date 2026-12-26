@@ -41,17 +41,18 @@
 
 :root {
   --radius: 0.75rem;
-  --paper: oklch(0.965 0.008 236);
-  --background: oklch(0.965 0.008 236);
-  --ink: oklch(0.22 0.026 258);
-  --foreground: oklch(0.22 0.026 258);
-  --muted: oklch(0.52 0.021 258);
-  --line: oklch(0.87 0.014 250);
-  --halo: oklch(0.79 0.13 210);
-  --halo2: oklch(0.63 0.19 262);
-  --halo3: oklch(0.75 0.14 168);
-  --card: oklch(1 0 0 / 55%);
-  --destructive: oklch(0.6 0.2 25);
+  color-scheme: dark;
+  --paper: #0c1723;
+  --background: var(--paper);
+  --ink: #edf6ff;
+  --foreground: var(--ink);
+  --muted: #aac1d5;
+  --line: #294158;
+  --halo: #52ebd9;
+  --halo2: #81afff;
+  --halo3: #ae9cff;
+  --card: #142638;
+  --destructive: #ff938d;
 }
 
 @keyframes rise {
@@ -86,5 +87,146 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+}
+body {
+  font-variant-numeric: tabular-nums;
+  accent-color: var(--halo);
+}
+.bg-card {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.bg-ink,
+.\!bg-ink {
+  background: var(--halo) !important;
+  color: #061821 !important;
+}
+option {
+  background: var(--card);
+  color: var(--ink);
+}
+button,
+summary {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--halo);
+  outline-offset: 3px;
+}
+input:not([type="checkbox"], [type="radio"]),
+select,
+textarea {
+  border: 1px solid var(--line);
+  background-color: #0a1927;
+  color: var(--ink);
+}
+input::placeholder {
+  color: #8aa5be;
+}
+[role="tablist"] {
+  background: #081421;
+  border: 1px solid var(--line);
+  position: relative;
+}
+[role="tab"][aria-selected="true"] {
+  box-shadow: 0 3px 15px #52ebd922;
+}
+[role="tabpanel"] h2 {
+  letter-spacing: 0.01em;
+}
+.recharts-cartesian-axis-tick-value {
+  fill: var(--muted);
+}
+.recharts-cartesian-grid line {
+  stroke: var(--line);
+}
+table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+table tr {
+  border-color: var(--line);
+}
+details > summary {
+  color: var(--halo);
+  font-weight: 600;
+}
+.brand {
+  font: italic 950 21px Arial;
+  letter-spacing: -1px;
+}
+.brand span {
+  color: var(--halo);
+}
+.gate-card {
+  background: linear-gradient(155deg, #193446, #102030 70%);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 64px #0004;
+}
+.dashboard-title {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-drift {
+    animation: none;
+  }
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.metrics button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 12px clamp(6px, 1.8vw, 14px);
+  color: var(--muted);
+  font-size: 12px;
+  background: var(--card);
+  border-radius: 12px;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.metrics strong {
+  font-size: clamp(16px, 4.3vw, 23px);
+  color: var(--ink);
+  letter-spacing: -0.04em;
+}
+.metrics small {
+  color: var(--halo);
+  font-size: 11px;
+}
+.metrics span:nth-child(n + 3) {
+  font-size: 11px;
+  line-height: 1.45;
+}
+.metrics button:hover,
+.exercise-choice:hover {
+  background: #1c374b;
+}
+.body-map svg {
+  background: radial-gradient(ellipse, #224453, transparent 69%);
+}
+.body-map g[role="button"]:hover rect {
+  stroke-opacity: 1;
+  fill: #204051;
+}
+@media (max-width: 374px) {
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .metrics strong small {
+    display: block;
   }
 }

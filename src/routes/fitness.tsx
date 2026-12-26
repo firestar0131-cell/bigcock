@@ -1,3 +1,4 @@
+import { Coach } from "@/components/fitness/Coach";
 import { LegacyImport } from "@/components/fitness/LegacyImport";
 import type { FitnessUpdate } from "@/lib/fitness/sync";
 import type { User } from "@supabase/supabase-js";
@@ -27,8 +28,8 @@ export const Route = createFileRoute("/fitness")({
 const tabs = [
   { id: "overview", label: "總覽" },
   { id: "workout", label: "訓練" },
-  { id: "weight", label: "體重" },
-  { id: "progress", label: "進步" },
+  { id: "weight", label: "體組成" },
+  { id: "progress", label: "進度" },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
 
@@ -41,143 +42,152 @@ function FitnessContent({ user }: { user: User }) {
   const [selectedMeasurementId, setSelectedMeasurementId] = useState<string | null>(null);
   const photos = useProgressPhotos(user.id);
   return (
-    <AppShell wide>
-      <div className="mt-6 flex items-end justify-between gap-3">
-        <div>
-          <p className="font-mono text-[10px] tracking-[0.22em] text-muted">
-            FITNESS / MUSCLE GAIN
-          </p>
-          <h1 className="mt-1 font-disp text-2xl font-black sm:text-3xl">每一組，都算數。</h1>
-        </div>
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-halo/20 px-3 py-2 text-xs font-bold">
-          健身
-        </span>
-      </div>
-      <p className="mt-2 text-sm text-muted">記錄體重，延續上次的進步。</p>
-      <div
-        role="tablist"
-        aria-label="健身分頁"
-        className="my-5 grid grid-cols-4 gap-1 rounded-2xl bg-ink/5 p-1"
-      >
-        {tabs.map((t, i) => (
-          <button
-            key={t.id}
-            id={`tab-${t.id}`}
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            className={`min-h-12 rounded-xl text-sm font-bold ${tab === t.id ? "bg-ink text-paper shadow-sm" : "text-muted"}`}
-            onClick={() => {
-              setSelectedMeasurementId(null);
-              setTab(t.id);
-            }}
-            onKeyDown={(e) => {
-              const next =
-                e.key === "ArrowRight"
-                  ? (i + 1) % tabs.length
-                  : e.key === "ArrowLeft"
-                    ? (i + tabs.length - 1) % tabs.length
-                    : e.key === "Home"
-                      ? 0
-                      : e.key === "End"
-                        ? tabs.length - 1
-                        : null;
-              if (next !== null) {
-                e.preventDefault();
-                const target = tabs[next]!;
-                setSelectedMeasurementId(null);
-                setTab(target.id);
-                document.getElementById(`tab-${target.id}`)?.focus();
+    <div className="fitness-skin">
+      <AppShell wide>
+        {tab === "overview" && (
+          <div className="mt-5">
+            <Coach
+              title={data.draft?.name ?? "今日訓練"}
+              line={
+                data.draft
+                  ? "火星，先前的進度已替您保留。準備好便可繼續。"
+                  : "火星，歡迎回來。今日的訓練與量測紀錄，已替您整理妥當。"
               }
+            />
+          </div>
+        )}
+        <div
+          role="tablist"
+          aria-label="健身分頁"
+          className="my-5 grid grid-cols-4 gap-1 rounded-2xl bg-ink/5 p-1"
+        >
+          {tabs.map((t, i) => (
+            <button
+              key={t.id}
+              id={`tab-${t.id}`}
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls={`panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              className={`min-h-12 rounded-xl text-sm font-bold ${tab === t.id ? "bg-ink text-paper shadow-sm" : "text-muted"}`}
+              onClick={() => {
+                setSelectedMeasurementId(null);
+                setTab(t.id);
+              }}
+              onKeyDown={(e) => {
+                const next =
+                  e.key === "ArrowRight"
+                    ? (i + 1) % tabs.length
+                    : e.key === "ArrowLeft"
+                      ? (i + tabs.length - 1) % tabs.length
+                      : e.key === "Home"
+                        ? 0
+                        : e.key === "End"
+                          ? tabs.length - 1
+                          : null;
+                if (next !== null) {
+                  e.preventDefault();
+                  const target = tabs[next]!;
+                  setSelectedMeasurementId(null);
+                  setTab(target.id);
+                  document.getElementById(`tab-${target.id}`)?.focus();
+                }
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <details className="mb-4 space-y-2 rounded-xl border border-line p-3 text-sm">
+          <summary>
+            帳號與同步 · {pending ? "儲存中" : error ? "請檢查" : ready ? "已同步" : "載入中"}
+          </summary>
+          <p className="break-all">{user.email}</p>
+          <p role="status">
+            {pending
+              ? `正在儲存至雲端（${pending}）…`
+              : ready
+                ? "已儲存至雲端"
+                : "雲端資料尚未就緒"}
+          </p>
+          <button className={secondary} disabled={pending > 0} onClick={reload}>
+            重新載入雲端資料
+          </button>
+          <button
+            className={`${secondary} ml-2`}
+            disabled={pending > 0 || photos.busy}
+            onClick={async () => {
+              const result = await supabase.auth.signOut();
+              if (result.error) window.alert("登出失敗，請重試。");
             }}
           >
-            {t.label}
+            登出
           </button>
-        ))}
-      </div>
-      <div className="mb-4 space-y-2 rounded-xl bg-ink/5 p-3 text-sm">
-        <p className="break-all">{user.email}</p>
-        <p role="status">
-          {pending ? `正在儲存至雲端（${pending}）…` : ready ? "已儲存至雲端" : "雲端資料尚未就緒"}
-        </p>
-        <button className={secondary} disabled={pending > 0} onClick={reload}>
-          重新載入雲端資料
-        </button>
-        <button
-          className={`${secondary} ml-2`}
-          disabled={pending > 0 || photos.busy}
-          onClick={async () => {
-            const result = await supabase.auth.signOut();
-            if (result.error) window.alert("登出失敗，請重試。");
-          }}
-        >
-          登出
-        </button>
-      </div>
-      {ready && (
-        <LegacyImport
-          userId={user.id}
-          update={update}
-          reloadPhotos={photos.reload}
-          disabled={pending > 0 || photos.busy}
-        />
-      )}
-      {error && (
-        <p role="alert" className="mb-4 rounded-xl bg-red-500/10 p-3 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      {!ready ? (
-        <p className="text-sm text-muted">
-          {error ? "資料尚未就緒，暫停寫入。" : "正在讀取健身紀錄…"}
-        </p>
-      ) : (
-        <>
-          {data.draft && tab !== "workout" && (
-            <button className={`${primary} mb-4 w-full`} onClick={() => setTab("workout")}>
-              繼續 {data.draft.name} · 未完成訓練已保存
-            </button>
-          )}
-          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-            {tab === "overview" && (
-              <>
-                <div className="mb-4">
-                  <LatestPhoto state={photos} onOpen={() => setTab("progress")} />
-                </div>
-                <Overview data={data} update={update} go={setTab} />
-              </>
-            )}
-            {tab === "weight" && (
-              <WeightPanel data={data} update={update} targetEntryId={selectedMeasurementId} />
-            )}
-            {tab === "workout" && (
-              <WorkoutPanel
-                data={data}
-                update={update}
-                onOpenMeasurement={(id) => {
-                  setSelectedMeasurementId(id);
-                  setTab("weight");
-                }}
-              />
-            )}
-            {tab === "progress" && (
-              <div className="space-y-5">
-                <button className={`${secondary} w-full`} onClick={() => setTab("weight")}>
-                  ＋ 快速記錄體重（不需照片）
-                </button>
-                <ProgressPhotos state={photos} weights={data.weights} />
-                <ProgressPanel data={data} />
-              </div>
-            )}
-          </div>
-          <p className="mt-6 text-xs leading-relaxed text-muted">
-            紀錄保存在 Supabase
-            帳號中。請等待「已儲存至雲端」後再離開；其他裝置登入同一帳號即可取得資料。
+        </details>
+        {ready && (
+          <LegacyImport
+            userId={user.id}
+            update={update}
+            reloadPhotos={photos.reload}
+            disabled={pending > 0 || photos.busy}
+          />
+        )}
+        {error && (
+          <p role="alert" className="mb-4 rounded-xl bg-red-500/10 p-3 text-sm text-destructive">
+            {error}
           </p>
-        </>
-      )}
-    </AppShell>
+        )}
+        {!ready ? (
+          <p className="text-sm text-muted">
+            {error ? "資料尚未就緒，暫停寫入。" : "正在讀取健身紀錄…"}
+          </p>
+        ) : (
+          <>
+            {data.draft && tab !== "workout" && (
+              <button className={`${primary} mb-4 w-full`} onClick={() => setTab("workout")}>
+                繼續 {data.draft.name} · 未完成訓練已保存
+              </button>
+            )}
+            <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+              {tab === "overview" && (
+                <>
+                  <div className="mb-4">
+                    <LatestPhoto state={photos} onOpen={() => setTab("progress")} />
+                  </div>
+                  <Overview data={data} update={update} go={setTab} />
+                </>
+              )}
+              {tab === "weight" && (
+                <WeightPanel data={data} update={update} targetEntryId={selectedMeasurementId} />
+              )}
+              {tab === "workout" && (
+                <WorkoutPanel
+                  data={data}
+                  update={update}
+                  onOpenMeasurement={(id) => {
+                    setSelectedMeasurementId(id);
+                    setTab("weight");
+                  }}
+                />
+              )}
+              {tab === "progress" && (
+                <div className="space-y-5">
+                  <button className={`${secondary} w-full`} onClick={() => setTab("weight")}>
+                    ＋ 快速記錄體重（不需照片）
+                  </button>
+                  <ProgressPanel data={data} />
+                  <ProgressPhotos state={photos} weights={data.weights} />
+                </div>
+              )}
+            </div>
+            <p className="mt-6 text-xs leading-relaxed text-muted">
+              紀錄保存在 Supabase
+              帳號中。請等待「已儲存至雲端」後再離開；其他裝置登入同一帳號即可取得資料。
+            </p>
+          </>
+        )}
+      </AppShell>
+    </div>
   );
 }
 

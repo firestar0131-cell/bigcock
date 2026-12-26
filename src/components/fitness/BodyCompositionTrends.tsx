@@ -30,9 +30,9 @@ type Point = {
   movingAverage: number | null;
   dailyAverage: number | null;
 } & Partial<Record<BodyMetric, number | null>>;
-const LEFT_COLOR = "#287b9b";
-const RIGHT_COLOR = "#e9793e";
-const AVERAGE_COLOR = "#6653bc";
+const LEFT_COLOR = "#52ebd9";
+const RIGHT_COLOR = "#81afff";
+const AVERAGE_COLOR = "#b2a0ff";
 const ranges: { key: TrendRange; label: string }[] = [
   { key: "1M", label: "1M" },
   { key: "3M", label: "3M" },

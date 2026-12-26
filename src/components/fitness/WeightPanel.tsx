@@ -127,7 +127,7 @@ export function WeightChart({ entries }: { entries: WeightEntry[] }) {
                   data={chart}
                   dataKey="weight"
                   name="單次量測"
-                  stroke="#287b9b"
+                  stroke="#52ebd9"
                   strokeWidth={2}
                   dot={{ r: 4 }}
                   connectNulls
@@ -138,7 +138,7 @@ export function WeightChart({ entries }: { entries: WeightEntry[] }) {
                   data={averages}
                   dataKey="average"
                   name="週平均"
-                  stroke="#6653bc"
+                  stroke="#b2a0ff"
                   strokeWidth={2}
                   strokeDasharray="5 4"
                   dot={{ r: 5 }}

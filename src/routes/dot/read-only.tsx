@@ -188,6 +188,9 @@ function DotReadOnly() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 text-ink">
+      <div className="brand">
+        BURN<span>LOG</span>
+      </div>
       <header>
         <p className="font-mono text-xs tracking-widest text-muted">BURNLOG / DOT</p>
         <h1 className="text-2xl font-black">BURNLOG 唯讀紀錄</h1>
@@ -196,7 +199,7 @@ function DotReadOnly() {
         </p>
       </header>
       {!user ? (
-        <form onSubmit={signIn} className="max-w-sm space-y-3 rounded-2xl border p-4">
+        <form onSubmit={signIn} className="max-w-sm space-y-3 rounded-2xl bg-card border p-4">
           <h2 className="font-bold">專用唯讀帳號登入</h2>
           <label className="block text-sm">
             Email
@@ -254,7 +257,10 @@ function DotReadOnly() {
               </button>
             </div>
           ) : (
-            <form onSubmit={read} className="grid gap-3 rounded-2xl border p-4 sm:grid-cols-3">
+            <form
+              onSubmit={read}
+              className="grid gap-3 rounded-2xl bg-card border p-4 sm:grid-cols-3"
+            >
               <label className="text-sm">
                 授權
                 <select
@@ -309,7 +315,7 @@ function DotReadOnly() {
           )}
           {result && (
             <>
-              <section className="overflow-x-auto rounded-2xl border p-4">
+              <section className="overflow-x-auto rounded-2xl bg-card border p-4">
                 <h2 className="mb-3 font-bold">訓練表格</h2>
                 <table className="w-full min-w-[440px] text-left text-sm">
                   <thead>
@@ -342,7 +348,7 @@ function DotReadOnly() {
                 )}
               </section>
               {result.measurements && (
-                <section className="min-w-0 rounded-2xl border p-4">
+                <section className="min-w-0 rounded-2xl bg-card border p-4">
                   <h2 className="mb-3 font-bold">體重與體組成</h2>
                   {result.measurements.length === 0 ? (
                     <p>這段日期沒有量測紀錄。</p>
@@ -385,7 +391,7 @@ function DotReadOnly() {
                   )}
                 </section>
               )}
-              <section className="rounded-2xl border p-4">
+              <section className="rounded-2xl bg-card border p-4">
                 <h2 className="mb-3 font-bold">結構化 JSON</h2>
                 <pre
                   className="overflow-x-auto whitespace-pre-wrap break-all text-xs"

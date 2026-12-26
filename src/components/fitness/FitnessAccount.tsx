@@ -32,8 +32,8 @@ export function FitnessAccount({ children }: { children: (user: User) => ReactNo
   if (user) return children(user);
   return (
     <AppShell wide>
-      <section className={`${card} mt-6 space-y-4`}>
-        <h1 className="text-2xl font-bold">Fitness 雲端紀錄</h1>
+      <section className={`${card} gate-card mx-auto mt-12 w-full max-w-sm space-y-4`}>
+        <h1 className="text-2xl font-bold">{register ? "建立帳號" : "歡迎回來"}</h1>
         <p className="text-sm text-muted">
           登入同一帳號，即可在不同裝置取得體重、訓練與私人照片。原有本機資料不會被刪除。
         </p>
@@ -116,4 +116,3 @@ export function FitnessAccount({ children }: { children: (user: User) => ReactNo
     </AppShell>
   );
 }
-

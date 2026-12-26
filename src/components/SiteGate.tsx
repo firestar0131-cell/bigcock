@@ -60,7 +60,7 @@ export function SiteGate({ children }: { children: React.ReactNode }) {
       <>
         {children}
         <button
-          className="fixed right-3 top-3 z-30 rounded-full bg-ink px-3 py-2 text-xs font-bold text-paper shadow"
+          className="fixed right-3 top-[max(0.65rem,env(safe-area-inset-top))] z-30 rounded-full bg-ink px-3 py-2 text-xs font-bold text-paper shadow"
           onClick={() => {
             localStorage.removeItem(SITE_ACCESS_STORAGE_KEY);
             localStorage.removeItem(SITE_LAST_ACTIVITY_KEY);
@@ -68,7 +68,7 @@ export function SiteGate({ children }: { children: React.ReactNode }) {
             setPassword("");
           }}
         >
-          Lock
+          鎖定
         </button>
       </>
     );
@@ -76,7 +76,7 @@ export function SiteGate({ children }: { children: React.ReactNode }) {
   return (
     <main className="grid min-h-screen place-items-center bg-paper px-5 text-ink">
       <form
-        className="w-full max-w-sm space-y-4 rounded-2xl bg-white/70 p-6 shadow-sm"
+        className="w-full max-w-sm space-y-4 rounded-2xl gate-card p-6 shadow-sm"
         onSubmit={(event) => {
           event.preventDefault();
           if (password === SITE_ACCESS_PASSWORD) {
@@ -89,7 +89,7 @@ export function SiteGate({ children }: { children: React.ReactNode }) {
           }
         }}
       >
-        <h1 className="font-disp text-2xl font-black">Password</h1>
+        <h1 className="font-disp text-2xl font-black">解鎖 BURNLOG</h1>
         <p className="text-sm text-muted">提示：名字＋長寬</p>
         <input
           className="w-full rounded-xl border border-ink/15 bg-paper px-4 py-3"
@@ -104,7 +104,7 @@ export function SiteGate({ children }: { children: React.ReactNode }) {
           required
         />
         <button className="w-full rounded-xl bg-ink px-4 py-3 font-bold text-paper" type="submit">
-          Enter
+          解鎖
         </button>
         {error && (
           <p role="alert" className="text-sm text-destructive">

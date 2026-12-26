@@ -1,3 +1,4 @@
+import { Coach } from "./Coach";
 import type { FitnessUpdate } from "@/lib/fitness/sync";
 import { useEffect, useState } from "react";
 import {
@@ -23,6 +24,7 @@ export function WorkoutPanel({
   update: FitnessUpdate;
   onOpenMeasurement: (id: string) => void;
 }) {
+  const [report, setReport] = useState<WorkoutSession | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [editing, setEditing] = useState<WorkoutSession | null>(null);
   const [restDate, setRestDate] = useState(localDate);
@@ -67,7 +69,8 @@ export function WorkoutPanel({
           )
         }
         onFinish={async () => {
-          update((d) =>
+          const finished = data.draft;
+          const saved = await update((d) =>
             d.draft
               ? {
                   ...d,
@@ -80,6 +83,7 @@ export function WorkoutPanel({
                 }
               : d,
           );
+          if (saved) setReport(finished);
         }}
         onDiscard={() => update((d) => ({ ...d, draft: null }))}
       />
@@ -127,10 +131,22 @@ export function WorkoutPanel({
     );
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="font-disp text-xl font-bold">今天練什麼？</h2>
-        <p className="mt-1 text-sm text-muted">每週 3–4 次，依自己的節奏安排訓練與休息。</p>
-      </div>
+      {report ? (
+        <div className="space-y-2">
+          <Coach
+            title={report.name + " · 完成"}
+            progress={
+              report.exercises.reduce((n, e) => n + volume(e), 0).toLocaleString() + " kg 總訓練量"
+            }
+            line="火星，本次紀錄已整理完畢。辛苦了，接下來請好好休息。"
+          />
+          <button className={secondary} onClick={() => setReport(null)}>
+            返回課表
+          </button>
+        </div>
+      ) : (
+        <Coach title="今天練什麼？" line="火星，請選擇今天的訓練。動作順序可以隨您調整。" />
+      )}
       {data.templates.map((t) => (
         <section key={t.id} className={`${card} space-y-3`}>
           <div className="flex items-center justify-between gap-2">
@@ -161,7 +177,10 @@ export function WorkoutPanel({
           </details>
           <button
             className={`${primary} w-full`}
-            onClick={() => update((d) => ({ ...d, draft: startWorkout(t) }))}
+            onClick={() => {
+              setReport(null);
+              void update((d) => ({ ...d, draft: startWorkout(t) }));
+            }}
           >
             開始 {t.name}
           </button>

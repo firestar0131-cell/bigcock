@@ -124,7 +124,7 @@ export function ProgressPanel({ data }: { data: FitnessData }) {
                     />
                     <Line
                       dataKey="volume"
-                      stroke="#287b9b"
+                      stroke="#52ebd9"
                       strokeWidth={2}
                       type="linear"
                       dot={{ r: 4 }}
