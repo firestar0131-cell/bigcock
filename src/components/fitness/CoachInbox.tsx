@@ -1,12 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import {
-  digest,
-  ownerFlag,
-  prepare,
-  privatePage,
-  recover,
-  type Kind,
-} from "@/lib/fitness/coach-api";
+import { digest, ownerFlag, type Kind } from "@/lib/fitness/coach-api";
+import { afterWorkout, inbox, pendingReview } from "@/lib/fitness/coach-cloud";
 import { coachDraft, requestPlan, requestReview, type Task } from "@/lib/fitness/coach";
 import type { FitnessData, WorkoutSession } from "@/lib/fitness/model";
 import type { FitnessUpdate } from "@/lib/fitness/sync";
@@ -29,7 +23,8 @@ export function CoachInbox({
   const [plan, setPlan] = useState<Task | null>(null);
   const [review, setReview] = useState<Task | null>(null);
   const [error, warn] = useState("");
-  const [paste, setPaste] = useState("");
+  const [revision, refresh] = useState(0);
+  const [offline, disconnected] = useState(false);
   const [busy, disable] = useState(false);
   const [enabled, enable] = useState(false);
   const lock = useRef(false);
@@ -39,47 +34,76 @@ export function CoachInbox({
     report ??
     data.sessions.filter((s) => s.finishedAt).sort((a, b) => b.finishedAt! - a.finishedAt!)[0];
   const draft = plan && coachDraft(data, plan);
-  const key = "burnlog.coach." + userId + ".";
+  const waiting = (task: Task | null) => !!task && !task.reply && !task.expired;
+  const currentReview = review && review.payload.ref === latest?.id ? review : null;
+  const previouslyUsed = plan && data.sessions.some((s) => s.id === plan.id);
   useEffect(() => {
-    let live = true;
+    let live = true,
+      reading = false;
+    let timer: number | undefined;
     async function receive() {
-      if ((await digest(userId)) !== ownerFlag || !live) return;
-      enable(true);
-      const fragment = location.hash;
-      if (fragment.startsWith("#coach="))
-        window.history.replaceState(window.history.state, "", location.pathname + location.search);
-      const code = paste || fragment;
-      if (!code.startsWith("#coach=") && !paste) return;
+      if (reading || document.hidden || !live) return;
+      reading = true;
+      window.clearTimeout(timer);
       try {
-        const res = await recover(code, data, (k) => localStorage.getItem(key + k));
-        if (!live) return;
-        if (res.kind === "plan") setPlan(res.task);
-        else setReview(res.task);
-        warn("");
+        if ((await digest(userId)) !== ownerFlag || !live) return;
+        enable(true);
+        if (!report && latest && pendingReview(userId, latest)) await afterWorkout(userId, latest);
+        const next = await inbox();
+        if (!live || lock.current) return;
+        if (!next) {
+          enable(false);
+          return;
+        }
+        disconnected(false);
+        setPlan(next.plan ?? null);
+        setReview(next.review ?? null);
+        if (waiting(next.plan ?? null) || waiting(next.review ?? null))
+          timer = window.setTimeout(receive, 15000);
       } catch {
-        if (live) warn("回覆與這台裝置的請求不符或已過期。若從主畫面開啟，請切回原 App 貼上回覆。");
+        if (live) {
+          disconnected(true);
+          timer = window.setTimeout(receive, 45000);
+        }
+      } finally {
+        reading = false;
       }
     }
     void receive();
+    document.addEventListener("visibilitychange", receive);
+    window.addEventListener("pageshow", receive);
     return () => {
       live = false;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", receive);
+      window.removeEventListener("pageshow", receive);
     };
-  }, [data, userId, key, paste]);
+  }, [userId, revision, report, latest]);
   if (!enabled) return null;
   async function send(kind: Kind) {
     if (lock.current) return;
     lock.current = true;
     disable(true);
+    warn("");
     try {
       const payload = kind === "plan" ? requestPlan(template!, data) : requestReview(latest!);
-      const { receipt, url } = await prepare(kind, payload);
-      localStorage.setItem(key + kind, JSON.stringify(receipt));
-      location.assign(url);
-    } catch {
-      warn("無法開啟陪練，請確認瀏覽器可儲存資料，或使用下方原課表。");
+      const next = await inbox(kind, payload);
+      if (!next) throw Error("permission");
+      setPlan(next.plan ?? null);
+      setReview(next.review ?? null);
+      if (kind === "plan") reset();
+    } catch (err) {
+      warn(
+        err instanceof Error && err.message === "already requested"
+          ? "已有請求，正在更新。"
+          : err instanceof Error && err.message === "limit"
+            ? "24 小時內已達 12 封上限。"
+            : "無法確認送出，請更新收件匣或稍後重試。",
+      );
     } finally {
       lock.current = false;
       disable(false);
+      refresh((n) => n + 1);
     }
   }
   async function accept(source: Task) {
@@ -121,7 +145,23 @@ export function CoachInbox({
   }
   return (
     <section className={card + " space-y-3"}>
-      <h2 className="font-bold">萊卡恩陪練</h2>
+      <div className="flex justify-between items-center">
+        <h2 className="font-bold">萊卡恩陪練</h2>
+        <button
+          className="text-sm min-h-11 underline"
+          disabled={busy}
+          onClick={() => {
+            warn("");
+            refresh((n) => n + 1);
+          }}
+        >
+          更新收件匣
+        </button>
+      </div>
+      {offline && <p role="status">暫時無法連線，會自動重試。可直接使用下方課表。</p>}
+      {waiting(plan) && (
+        <p role="status">正在安排菜單，回信會自動顯示。可以先離開，15 分鐘內未收到即可重試。</p>
+      )}
       {error && (
         <p role="alert" className="text-sm">
           {error}
@@ -148,28 +188,28 @@ export function CoachInbox({
           </button>
         </div>
       ) : (
-        plan && <p>菜單已失效或格式不符，請重新安排。</p>
+        plan && !previouslyUsed && !waiting(plan) && <p>菜單已失效或格式不符，請重新安排。</p>
       )}
-      {review?.reply && (
-        <p className="text-sm">
-          <strong>完訓評語 · </strong>
-          {review.reply.note}
-        </p>
+      {currentReview?.reply && (
+        <div role="status" className="space-y-1 text-sm">
+          <strong>
+            {latest?.date} · {latest?.name} 完訓評語
+          </strong>
+          <p>{currentReview.reply.note}</p>
+        </div>
       )}
-      {latest && (
-        <details open={!!report && !review}>
+      {waiting(currentReview) && <p role="status">已送出完訓摘要，萊卡恩的評語會自動顯示。</p>}
+      {latest && !currentReview?.reply && !waiting(currentReview) && (
+        <details open={!!report}>
           <summary className="cursor-pointer py-2">
             {latest.date} · {latest.name} 訓練回顧
           </summary>
-          <p className="text-xs text-muted">
-            只帶入完成的動作、公斤與次數。請在私人 Google 頁確認寄送。
-          </p>
           <button
-            className={secondary + " mt-2"}
             disabled={busy}
+            className={secondary + " mt-2"}
             onClick={() => void send("review")}
           >
-            請萊卡恩給評語
+            {currentReview?.expired ? "重新請求評語" : "請萊卡恩給評語"}
           </button>
         </details>
       )}
@@ -193,10 +233,13 @@ export function CoachInbox({
               ))}
           </select>
           <p className="my-2 text-xs text-muted">
-            帶入動作、目標組次和上次有效重量與次數。請在私人 Google 頁確認寄送，收到後按「帶回
-            BURNLOG」。
+            透過 Gmail 傳送動作、目標組次與上次有效重量及次數給萊卡恩。
           </p>
-          <button className={primary + " w-full"} disabled={busy} onClick={() => void send("plan")}>
+          <button
+            className={primary + " w-full"}
+            disabled={busy || waiting(plan)}
+            onClick={() => void send("plan")}
+          >
             請萊卡恩安排菜單
           </button>
           <button className={secondary + " mt-2 w-full"} disabled={busy} onClick={quick}>
@@ -205,22 +248,8 @@ export function CoachInbox({
         </details>
       )}
       <p className="text-xs text-muted">
-        連結含訓練資料，請勿分享。請用同一瀏覽器開啟。若使用主畫面 App，請複製回覆貼回此處。
+        完訓儲存後會自動寄出已完成的動作、重量與次數。收件匣保留 24 小時。
       </p>
-      <div className="flex items-center gap-2">
-        <a href={privatePage} className="shrink-0 text-sm underline">
-          查看回信
-        </a>
-        <input
-          type="text"
-          autoComplete="off"
-          className={input + " min-w-0 flex-1"}
-          aria-label="貼上陪練回覆"
-          placeholder="貼上陪練回覆"
-          value={paste}
-          onChange={(e) => setPaste(e.target.value)}
-        />
-      </div>
     </section>
   );
 }

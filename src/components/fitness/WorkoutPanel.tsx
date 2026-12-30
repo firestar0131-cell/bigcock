@@ -1,3 +1,4 @@
+import { afterWorkout } from "@/lib/fitness/coach-cloud";
 import { CoachInbox } from "./CoachInbox";
 import { Coach } from "./Coach";
 import type { FitnessUpdate } from "@/lib/fitness/sync";
@@ -27,6 +28,7 @@ export function WorkoutPanel({
   update: FitnessUpdate;
   onOpenMeasurement: (id: string) => void;
 }) {
+  const [reviewStatus, setReviewStatus] = useState("");
   const [report, setReport] = useState<WorkoutSession | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [editing, setEditing] = useState<WorkoutSession | null>(null);
@@ -73,20 +75,30 @@ export function WorkoutPanel({
         }
         onFinish={async () => {
           const finished = data.draft;
+          const finishedAt = Date.now();
           const saved = await update((d) =>
             d.draft
               ? {
                   ...d,
-                  sessions: [
-                    ...d.sessions,
-                    { ...d.draft, finishedAt: Date.now(), restTimer: null },
-                  ],
+                  sessions: [...d.sessions, { ...d.draft, finishedAt, restTimer: null }],
                   restDays: d.restDays.filter((day) => day !== d.draft!.date),
                   draft: null,
                 }
               : d,
           );
-          if (saved && finished) setReport({ ...finished, finishedAt: Date.now() });
+          if (saved && finished) {
+            const done = { ...finished, finishedAt, restTimer: null };
+            setReport(done);
+            setReviewStatus("正在確認完訓評語請求…");
+            try {
+              await afterWorkout(userId, done);
+              setReviewStatus("");
+            } catch {
+              setReviewStatus("訓練已儲存。無法確認評語是否送出，請更新收件匣，必要時可重新請求。");
+            } finally {
+              setReport((prev) => (prev?.id === done.id ? { ...done } : prev));
+            }
+          }
         }}
         onDiscard={() => update((d) => ({ ...d, draft: null }))}
       />
@@ -149,6 +161,11 @@ export function WorkoutPanel({
         </div>
       ) : (
         <Coach title="今天練什麼？" line="火星，請選擇今天的訓練。動作順序可以隨您調整。" />
+      )}
+      {report && reviewStatus && (
+        <p role="status" className="text-sm">
+          {reviewStatus}
+        </p>
       )}
       <CoachInbox
         userId={userId}
