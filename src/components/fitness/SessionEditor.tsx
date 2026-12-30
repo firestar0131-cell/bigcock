@@ -45,7 +45,14 @@ export function SessionEditor({
   onAddExercises?: (exerciseIds: string[], preferredTemplateId?: string) => Promise<boolean>;
   onRemoveExercise?: (exerciseId: string) => Promise<boolean>;
 }) {
-  const [selected, select] = useState(session.restTimer?.exerciseId ?? "");
+  const [selected, select] = useState(
+    () =>
+      session.restTimer?.exerciseId ??
+      (historical
+        ? ""
+        : (session.exercises.find((e) => e.sets.some((s) => !s.completed && s.reps !== null))
+            ?.exerciseId ?? "")),
+  );
   const [expanded, expand] = useState(false);
   const resting = !historical && !!session.restTimer?.endsAt;
   const [line, say] = useState("火星，請選擇您想先做的動作。其餘的安排，我會隨時為您調整。");

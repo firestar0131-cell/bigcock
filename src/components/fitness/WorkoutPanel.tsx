@@ -1,3 +1,4 @@
+import { CoachInbox } from "./CoachInbox";
 import { Coach } from "./Coach";
 import type { FitnessUpdate } from "@/lib/fitness/sync";
 import { useEffect, useState } from "react";
@@ -16,10 +17,12 @@ import { addExistingExercises, removeTemporaryExercise } from "@/lib/fitness/ses
 import { BackButton, card, input, primary, secondary, Confirm, Empty } from "./shared";
 
 export function WorkoutPanel({
+  userId,
   data,
   update,
   onOpenMeasurement,
 }: {
+  userId: string;
   data: FitnessData;
   update: FitnessUpdate;
   onOpenMeasurement: (id: string) => void;
@@ -83,7 +86,7 @@ export function WorkoutPanel({
                 }
               : d,
           );
-          if (saved) setReport(finished);
+          if (saved && finished) setReport({ ...finished, finishedAt: Date.now() });
         }}
         onDiscard={() => update((d) => ({ ...d, draft: null }))}
       />
@@ -147,6 +150,13 @@ export function WorkoutPanel({
       ) : (
         <Coach title="今天練什麼？" line="火星，請選擇今天的訓練。動作順序可以隨您調整。" />
       )}
+      <CoachInbox
+        userId={userId}
+        data={data}
+        update={update}
+        report={report}
+        reset={() => setReport(null)}
+      />
       {data.templates.map((t) => (
         <section key={t.id} className={`${card} space-y-3`}>
           <div className="flex items-center justify-between gap-2">
@@ -179,7 +189,7 @@ export function WorkoutPanel({
             className={`${primary} w-full`}
             onClick={() => {
               setReport(null);
-              void update((d) => ({ ...d, draft: startWorkout(t) }));
+              void update((d) => (d.draft ? d : { ...d, draft: startWorkout(t) }));
             }}
           >
             開始 {t.name}

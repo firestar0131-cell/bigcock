@@ -38,7 +38,11 @@ function FitnessPage() {
 }
 function FitnessContent({ user }: { user: User }) {
   const { data, ready, error, update, pending, reload } = useFitness(user.id);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof window !== "undefined" && window.location.hash.startsWith("#coach=")
+      ? "workout"
+      : "overview",
+  );
   const [selectedMeasurementId, setSelectedMeasurementId] = useState<string | null>(null);
   const photos = useProgressPhotos(user.id);
   return (
@@ -162,6 +166,7 @@ function FitnessContent({ user }: { user: User }) {
               )}
               {tab === "workout" && (
                 <WorkoutPanel
+                  userId={user.id}
                   data={data}
                   update={update}
                   onOpenMeasurement={(id) => {
