@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { digest, ownerFlag, type Kind } from "@/lib/fitness/coach-api";
 import { afterWorkout, inbox, pendingReview } from "@/lib/fitness/coach-cloud";
-import { coachDraft, requestPlan, requestReview, type Task } from "@/lib/fitness/coach";
+import { coachDraft, dailyRequest, requestReview, type Task } from "@/lib/fitness/coach";
 import type { FitnessData, WorkoutSession } from "@/lib/fitness/model";
 import type { FitnessUpdate } from "@/lib/fitness/sync";
 import { card, input, primary, secondary } from "./shared";
@@ -19,7 +19,7 @@ export function CoachInbox({
   reset: () => void;
   userId: string;
 }) {
-  const [choice, choose] = useState("");
+  const [message, writeMessage] = useState("");
   const [plan, setPlan] = useState<Task | null>(null);
   const [review, setReview] = useState<Task | null>(null);
   const [error, warn] = useState("");
@@ -28,8 +28,6 @@ export function CoachInbox({
   const [busy, disable] = useState(false);
   const [enabled, enable] = useState(false);
   const lock = useRef(false);
-  const template =
-    data.templates.find((t) => t.id === choice) ?? data.templates.find((t) => t.exercises.length);
   const latest =
     report ??
     data.sessions.filter((s) => s.finishedAt).sort((a, b) => b.finishedAt! - a.finishedAt!)[0];
@@ -86,12 +84,19 @@ export function CoachInbox({
     disable(true);
     warn("");
     try {
-      const payload = kind === "plan" ? requestPlan(template!, data) : requestReview(latest!);
+      const payload = kind === "plan" ? dailyRequest(data, message) : requestReview(latest!);
+      if (payload.rows.length > 40 || JSON.stringify(payload).length > 22000) {
+        warn("資料超過收件匣容量，請縮短留言或使用自由訓練。");
+        return;
+      }
       const next = await inbox(kind, payload);
       if (!next) throw Error("permission");
       setPlan(next.plan ?? null);
       setReview(next.review ?? null);
-      if (kind === "plan") reset();
+      if (kind === "plan") {
+        writeMessage("");
+        reset();
+      }
     } catch (err) {
       warn(
         err instanceof Error && err.message === "already requested"
@@ -124,25 +129,6 @@ export function CoachInbox({
       disable(false);
     }
   }
-  function quick() {
-    if (!template) return;
-    const payload = requestPlan(template, data);
-    void accept({
-      id: crypto.randomUUID(),
-      created: new Date().toISOString(),
-      payload,
-      expired: false,
-      reply: {
-        note: "",
-        items: template.exercises.map((e, i) => ({
-          index: i + 1,
-          sets: e.sets,
-          reps: payload.rows[i]?.[5] ?? e.minReps,
-          kg: null,
-        })),
-      },
-    });
-  }
   return (
     <section className={card + " space-y-3"}>
       <div className="flex justify-between items-center">
@@ -171,17 +157,20 @@ export function CoachInbox({
         <div className="space-y-3">
           <h3 className="font-bold">{draft.name} · 建議菜單</h3>
           <p className="text-sm">{plan.reply.note}</p>
-          {draft.exercises.map((e) => (
+          {draft.exercises.map((e, i) => (
             <div key={e.exerciseId} className="flex justify-between gap-2 text-sm">
-              <span className="min-w-0 break-words">{e.name}</span>
+              <span className="min-w-0 break-words">
+                {i + 1}. {e.name}
+              </span>
               <span className="shrink-0 tabular-nums">
                 {e.sets[0]?.weight == null ? "重量待填" : e.sets[0].weight + " kg"} ·{" "}
-                {e.plannedSets} 組 × {e.sets[0]?.reps}
+                {e.plannedSets} 組 × {e.sets[0]?.reps ?? e.maxReps} 次<br />
+                休息 {e.restSeconds} 秒
               </span>
             </div>
           ))}
           <p className="text-xs text-muted">
-            以表列數值預填，不超過上次有效重量。開始後可調整，需逐組確認。
+            重量會預填，可自行調整。次數為提示，請逐組填寫實際次數。
           </p>
           <button className={primary + " w-full"} disabled={busy} onClick={() => void accept(plan)}>
             接受菜單並開始訓練
@@ -213,42 +202,29 @@ export function CoachInbox({
           </button>
         </details>
       )}
-      {template && (
-        <details open={!draft && !report && !review}>
-          <summary className="cursor-pointer py-2">
-            {draft ? "改排其他菜單" : "安排今日訓練"}
-          </summary>
-          <select
-            aria-label="選擇訓練群組"
-            className={input + " w-full"}
-            value={template.id}
-            onChange={(e) => choose(e.target.value)}
-          >
-            {data.templates
-              .filter((t) => t.exercises.length)
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-          </select>
-          <p className="my-2 text-xs text-muted">
-            透過 Gmail 傳送動作、目標組次與上次有效重量及次數給萊卡恩。
-          </p>
-          <button
-            className={primary + " w-full"}
-            disabled={busy || waiting(plan)}
-            onClick={() => void send("plan")}
-          >
-            請萊卡恩安排菜單
-          </button>
-          <button className={secondary + " mt-2 w-full"} disabled={busy} onClick={quick}>
-            不等回信 · 沿用上次重量開始
-          </button>
-        </details>
-      )}
+      <label className="block text-sm">
+        給萊卡恩的話（選填）
+        <textarea
+          className={input + " mt-2 w-full min-h-24"}
+          maxLength={500}
+          value={message}
+          onChange={(e) => writeMessage(e.target.value)}
+          placeholder="例如：今天想練背，昨天腿部還很痠。"
+        />
+      </label>
       <p className="text-xs text-muted">
-        完訓儲存後會自動寄出已完成的動作、重量與次數。收件匣保留 24 小時。
+        按下後透過 Gmail 寄出留言、動作庫、各動作上次表現與強度，以及含今天在內 7
+        天的體重與體組成數值。
+      </p>
+      <button
+        className={primary + " w-full"}
+        disabled={busy || waiting(plan) || !data.exerciseLibrary.length}
+        onClick={() => void send("plan")}
+      >
+        生成今日訓練菜單
+      </button>
+      <p className="text-xs text-muted">
+        完訓儲存後會自動寄出已完成的動作、重量、次數與所選強度。收件匣保留 24 小時。
       </p>
     </section>
   );

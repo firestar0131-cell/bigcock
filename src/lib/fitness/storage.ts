@@ -47,8 +47,8 @@ const restTimer = z
 const libraryExercise = z.object({
   id,
   name: id,
-  minReps: positive.int().max(1000),
-  maxReps: positive.int().max(1000),
+  minReps: z.number().int().nonnegative().max(1000),
+  maxReps: z.number().int().nonnegative().max(1000),
   restSeconds,
   notes: z.string(),
 });
@@ -61,10 +61,11 @@ const setSchema = z.object({
 const exerciseSchema = z.object({
   exerciseId: id,
   name: id,
+  effort: z.enum(["太輕", "輕鬆", "適中", "吃力", "太重"]).optional(),
   temporary: z.boolean().optional(),
-  minReps: positive.int(),
-  maxReps: positive.int(),
-  plannedSets: positive.int(),
+  minReps: z.number().int().nonnegative(),
+  maxReps: z.number().int().nonnegative(),
+  plannedSets: z.number().int().nonnegative(),
   restSeconds: restSeconds.default(90),
   sets: z.array(setSchema),
 });
@@ -95,9 +96,9 @@ const legacySchema = z.object({
         z.object({
           id,
           name: id,
-          sets: positive.int().max(30),
-          minReps: positive.int().max(1000),
-          maxReps: positive.int().max(1000),
+          sets: z.number().int().nonnegative().max(30),
+          minReps: z.number().int().nonnegative().max(1000),
+          maxReps: z.number().int().nonnegative().max(1000),
           restSeconds: restSeconds.default(90),
         }),
       ),

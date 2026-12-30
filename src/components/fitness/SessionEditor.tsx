@@ -50,8 +50,11 @@ export function SessionEditor({
       session.restTimer?.exerciseId ??
       (historical
         ? ""
-        : (session.exercises.find((e) => e.sets.some((s) => !s.completed && s.reps !== null))
-            ?.exerciseId ?? "")),
+        : (session.exercises.find((e) =>
+            e.sets.some(
+              (s) => !s.completed && (session.templateId === "lycaon-daily-v2" || s.reps !== null),
+            ),
+          )?.exerciseId ?? "")),
   );
   const [expanded, expand] = useState(false);
   const resting = !historical && !!session.restTimer?.endsAt;
@@ -161,9 +164,16 @@ export function SessionEditor({
                 {allDone ? " ✓" : ""}
               </h3>
               <p className="text-xs text-muted">
-                目標 {exercise.plannedSets} 組 × {exercise.minReps}–{exercise.maxReps} 次
+                {exercise.plannedSets ? `目標 ${exercise.plannedSets} 組` : "自由記錄"}
+                {exercise.maxReps
+                  ? exercise.maxReps === exercise.minReps
+                    ? ` × ${exercise.maxReps} 次`
+                    : ` × ${exercise.minReps || 1}–${exercise.maxReps} 次`
+                  : ""}
               </p>
-              <p className="mt-1 text-xs text-muted">預設休息 {exercise.restSeconds} 秒</p>
+              <p className="mt-1 text-xs text-muted">
+                {exercise.restSeconds ? `休息 ${exercise.restSeconds} 秒` : "未設定休息計時"}
+              </p>
             </div>
             {!historical && (
               <div className="space-y-2">
@@ -290,9 +300,20 @@ export function SessionEditor({
                             step="1"
                             min="1"
                             max="1000"
-                            placeholder={`${exercise.minReps}–${exercise.maxReps}`}
+                            placeholder={
+                              exercise.maxReps
+                                ? exercise.minReps === exercise.maxReps
+                                  ? `建議 ${exercise.maxReps}`
+                                  : `${exercise.minReps || 1}–${exercise.maxReps}`
+                                : "次數"
+                            }
                             value={set.reps ?? ""}
-                            className={input}
+                            className={input + " placeholder:text-ink/45"}
+                            style={
+                              set.reps === null && exercise.maxReps
+                                ? { backgroundColor: "rgba(226,163,79,.12)" }
+                                : undefined
+                            }
                             onChange={(e) =>
                               changeExercise(index, {
                                 ...exercise,
@@ -343,7 +364,7 @@ export function SessionEditor({
                             {single ? "完成第 " + (i + 1) + " 組" : set.completed ? "✓" : "○"}
                           </button>
                         </div>
-                        {i >= exercise.plannedSets && (
+                        {exercise.plannedSets > 0 && i >= exercise.plannedSets && (
                           <Confirm
                             title="刪除額外組？"
                             description="這組已輸入的重量與次數也會刪除。"
@@ -367,6 +388,33 @@ export function SessionEditor({
                     ),
                 )}
               </>
+            )}
+            {!historical && exercise.temporary && !exercise.plannedSets && (
+              <label className="flex items-center justify-between text-sm">
+                本次組數
+                <select
+                  className={input + " max-w-28"}
+                  value={exercise.sets.length}
+                  onChange={(e) => {
+                    const count = Number(e.target.value);
+                    const tail = exercise.sets.slice(count);
+                    if (tail.some((s) => s.completed || s.weight !== null || s.reps !== null)) {
+                      setError("請先確認要保留的組數，已有輸入的組請逐組移除。");
+                      return;
+                    }
+                    changeExercise(index, {
+                      ...exercise,
+                      sets: Array.from({ length: count }, (_, i) => exercise.sets[i] ?? blankSet()),
+                    });
+                  }}
+                >
+                  {Array.from({ length: Math.max(30, exercise.sets.length) }, (_, i) => (
+                    <option key={i} value={i + 1}>
+                      {i + 1} 組
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
             <div className="flex flex-wrap gap-2">
               <button
@@ -481,6 +529,40 @@ export function SessionEditor({
             onAdd={onAddExercises}
           />
         </>
+      )}
+      {!historical && completed > 0 && (
+        <section className={card + " space-y-4"}>
+          <h3 className="font-bold">練完了嗎？今天的強度如何？</h3>
+          <p className="text-xs text-muted">
+            選填，再按一次取消。完訓後會隨評語請求一起寄出，供下次排課參考。
+          </p>
+          {session.exercises.map(
+            (ex, i) =>
+              ex.sets.some((s) => s.completed && validSet(s)) && (
+                <fieldset key={ex.exerciseId}>
+                  <legend className="text-sm font-bold mb-2">{ex.name}</legend>
+                  <div className="grid grid-cols-5 gap-1">
+                    {(["太輕", "輕鬆", "適中", "吃力", "太重"] as const).map((v) => (
+                      <button
+                        type="button"
+                        key={v}
+                        aria-pressed={ex.effort === v}
+                        className={
+                          "min-h-11 rounded-xl text-sm " +
+                          (ex.effort === v ? "bg-ink text-paper" : "bg-ink/5")
+                        }
+                        onClick={() =>
+                          changeExercise(i, { ...ex, effort: ex.effort === v ? undefined : v })
+                        }
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              ),
+          )}
+        </section>
       )}
       {error && (
         <p

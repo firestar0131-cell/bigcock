@@ -25,7 +25,7 @@ export function exerciseDefaults(
   const preferred = groups.find((group) => group.id === preferredTemplateId);
   const source = (preferred ?? groups[0])?.exercises.find((item) => item.id === exercise.id);
   return {
-    plannedSets: source?.sets ?? 3,
+    plannedSets: source?.sets ?? (exercise.minReps ? 3 : 0),
     minReps: source?.minReps ?? exercise.minReps,
     maxReps: source?.maxReps ?? exercise.maxReps,
     restSeconds: source?.restSeconds ?? exercise.restSeconds,
@@ -46,13 +46,15 @@ export function addExistingExercises(
     const exercise = known.get(exerciseId);
     if (!exercise || added.has(exerciseId)) continue;
     added.add(exerciseId);
-    const defaults = exerciseDefaults(exercise, templates, preferredTemplateId);
+    const defaults = ["free", "lycaon-daily-v2"].includes(session.templateId)
+      ? { plannedSets: 0, minReps: 0, maxReps: 0, restSeconds: 0 }
+      : exerciseDefaults(exercise, templates, preferredTemplateId);
     additions.push({
       exerciseId,
       name: exercise.name,
       temporary: true,
       ...defaults,
-      sets: Array.from({ length: defaults.plannedSets }, blankSet),
+      sets: Array.from({ length: defaults.plannedSets || 1 }, blankSet),
     });
   }
   return additions.length

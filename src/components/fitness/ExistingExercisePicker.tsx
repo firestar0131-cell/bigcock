@@ -123,8 +123,11 @@ export function ExistingExercisePicker({
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{exercise.name}</span>
                     <span className="block text-xs text-muted">
-                      {groups.length ? groups.map((item) => item.name).join("、") : "動作庫"} · 預設{" "}
-                      {defaults.plannedSets} 組
+                      {groups.length ? groups.map((item) => item.name).join("、") : "動作庫"} ·{" "}
+                      {!["free", "lycaon-daily-v2"].includes(session.templateId) &&
+                      defaults.plannedSets
+                        ? `${defaults.plannedSets} 組`
+                        : "自由記錄"}
                     </span>
                   </span>
                   {alreadyAdded && <span className="shrink-0 text-xs font-bold">已加入</span>}

@@ -72,6 +72,7 @@ export type SetRecord = {
 export type ExerciseSession = {
   exerciseId: string;
   name: string;
+  effort?: "太輕" | "輕鬆" | "適中" | "吃力" | "太重" | undefined;
   temporary?: boolean | undefined;
   minReps: number;
   maxReps: number;
@@ -314,7 +315,7 @@ export function startWorkout(template: WorkoutTemplate): WorkoutSession {
       maxReps: e.maxReps,
       plannedSets: e.sets,
       restSeconds: e.restSeconds,
-      sets: Array.from({ length: e.sets }, blankSet),
+      sets: Array.from({ length: e.sets || 1 }, blankSet),
     })),
   };
 }
@@ -439,7 +440,13 @@ export function reachedRepTarget(
   previous: ExerciseSession | null,
   target: ExerciseSession,
 ): boolean {
-  if (!previous || previous.sets.length < target.plannedSets) return false;
+  if (
+    !target.maxReps ||
+    !target.plannedSets ||
+    !previous ||
+    previous.sets.length < target.plannedSets
+  )
+    return false;
   const sets = previous.sets;
   const load = sets[0]?.weight;
   return (

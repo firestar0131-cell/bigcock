@@ -23,9 +23,9 @@ export function TemplateEditor({
   const [selected, setSelected] = useState("");
   const [custom, setCustom] = useState({
     name: "",
-    minReps: 8,
-    maxReps: 12,
-    restSeconds: 90,
+    minReps: 0,
+    maxReps: 0,
+    restSeconds: 0,
     notes: "",
   });
   function add(exercise: LibraryExercise) {
@@ -34,7 +34,7 @@ export function TemplateEditor({
       return;
     }
     const { notes: _notes, ...defaults } = exercise;
-    setDraft({ ...draft, exercises: [...draft.exercises, { ...defaults, sets: 3 }] });
+    setDraft({ ...draft, exercises: [...draft.exercises, { ...defaults, sets: 0 }] });
     setError("");
     setSelected("");
   }
@@ -44,7 +44,7 @@ export function TemplateEditor({
       !name ||
       !Number.isInteger(custom.minReps) ||
       !Number.isInteger(custom.maxReps) ||
-      custom.minReps < 1 ||
+      custom.minReps < 0 ||
       custom.maxReps > 1000 ||
       custom.maxReps < custom.minReps ||
       !Number.isInteger(custom.restSeconds) ||
@@ -77,11 +77,11 @@ export function TemplateEditor({
             (e) =>
               !e.name.trim() ||
               !Number.isInteger(e.sets) ||
-              e.sets < 1 ||
+              e.sets < 0 ||
               e.sets > 30 ||
               !Number.isInteger(e.minReps) ||
               !Number.isInteger(e.maxReps) ||
-              e.minReps < 1 ||
+              e.minReps < 0 ||
               e.maxReps > 1000 ||
               e.maxReps < e.minReps ||
               !Number.isInteger(e.restSeconds) ||
@@ -198,7 +198,8 @@ export function TemplateEditor({
                   className={`${input} mt-1`}
                   type="number"
                   inputMode="numeric"
-                  min="1"
+                  min="0"
+                  placeholder="未設定"
                   max={key === "sets" ? 30 : 1000}
                   step="1"
                   required
@@ -225,7 +226,8 @@ export function TemplateEditor({
               step="1"
               inputMode="numeric"
               required
-              value={exercise.restSeconds}
+              value={exercise.restSeconds || ""}
+              placeholder="未設定"
               onChange={(e) =>
                 setDraft({
                   ...draft,
@@ -327,7 +329,8 @@ export function TemplateEditor({
                     inputMode="numeric"
                     min={key === "restSeconds" ? 0 : 1}
                     max={key === "restSeconds" ? 3600 : 1000}
-                    value={custom[key]}
+                    value={custom[key] || ""}
+                    placeholder="未設定"
                     onChange={(e) => setCustom({ ...custom, [key]: Number(e.target.value) })}
                   />
                 </label>
